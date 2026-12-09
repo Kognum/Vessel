@@ -47,8 +47,8 @@ public interface IComponentPool
 public class ComponentPool<T> : IComponentPool
     where T : struct
 {
-    public T[] Dense = new T[32];
-    public Entity[] DenseToEntity = new Entity[32];
+    internal T[] Dense = new T[32];
+    internal Entity[] DenseToEntity = new Entity[32];
     public int Count { get; private set; } = 0;
 
     public Entity[] DenseEntities => DenseToEntity;
@@ -88,7 +88,6 @@ public class ComponentPool<T> : IComponentPool
 
         if (indexToRemove < lastIndex)
         {
-            // NOTA: troca atual com o último da lista para manter a lista densa
             Dense[indexToRemove] = Dense[lastIndex];
             Entity lastEntity = DenseToEntity[lastIndex];
             DenseToEntity[indexToRemove] = lastEntity;

@@ -2,15 +2,14 @@ namespace Vessel.Core;
 
 public partial class World
 {
-    public static bool IsPaused { get; set; } = false;
+    public bool IsPaused { get; set; } = false;
     
-    public static float DeltaTime;
-    public static float FixedDeltaTime => 1f / Game.DesiredFps;
+    public double DeltaTime;
+    public double TargetDeltaTime;
+    public double PhysicsDeltaTime;
     
-    public static float ElapsedTime { get; internal set; }
-    public static float ElapsedFixedTime { get; internal set; }
+    public double ElapsedTime { get; internal set; }
+    public ulong TickCount { get; internal set; }
     
-    public static ulong FrameCount { get; internal set; }
-    
-    public static float TimeScale { get; set; } = 1.0f;
+    public float TimeScale { get; set; } = 1.0f;
 }

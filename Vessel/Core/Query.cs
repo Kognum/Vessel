@@ -1,6 +1,8 @@
-// NOTE: inspirado em como o entt e o flecs funcionam,
-// feio porem performa bem, talvez unificar queries em um tipo só com arrays,
+// Inspirado em como o entt e o flecs funcionam, feio porem
+// performa bem, talvez unificar queries em um tipo só com arrays,
 // mas por enquanto funciona. 
+
+// TODO Add a minimum threshold and consider range partitioning for ParallelForEach with large entity count.
 
 namespace Vessel.Core;
 

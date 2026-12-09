@@ -4,14 +4,6 @@ using Vessel.Components;
 
 namespace Vessel.Core
 {
-    public enum ProcessMode
-    {
-        WhenPlaying,
-        WhenPaused,
-        Always,
-        Never
-    }
-
     public partial class World
     {
         private readonly Stack<Entity> _freeEntities = new();
@@ -24,8 +16,7 @@ namespace Vessel.Core
             string called,
             object[]? withComponents = null,
             Entity[]? withChildren = null,
-            Entity? asChildOf = null,
-            ProcessMode whileProcessing = ProcessMode.WhenPlaying)
+            Entity? asChildOf = null)
         {
             Entity entity = AddRawEntity();
 
@@ -39,8 +30,7 @@ namespace Vessel.Core
 
             if (withComponents is not null)
                 foreach (var component in withComponents)
-                    if (component is not null)
-                        AddBoxedComponent(entity, component);
+                    AddBoxedComponent(entity, component);
 
             if (asChildOf.HasValue && HasComponent<HierarchyComponent>(asChildOf.Value))
             {

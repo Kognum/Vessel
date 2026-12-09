@@ -5,6 +5,17 @@
         <TargetFramework>net10.0</TargetFramework>
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
-    </PropertyGroup>
 
+        <ApplicationId>com.kognum.vessel.samplegame</ApplicationId>
+        <AssemblyName>SampleGame</AssemblyName>
+        <AssemblyVersion>1.0.0</AssemblyVersion>
+    </PropertyGroup>
+    <ItemGroup>
+        <AssemblyMetadata Include="ApplicationId" Value="$(ApplicationId)" />
+    </ItemGroup>
+    
+    <ItemGroup>
+        <ProjectReference Include="..\Vessel\Vessel.csproj"/>
+    </ItemGroup>
+    
 </Project>

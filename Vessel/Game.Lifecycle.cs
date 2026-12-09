@@ -1,0 +1,115 @@
+// Frame-pacing code from: https://gafferongames.com/post/fix_your_timestep/
+
+using SDL3;
+using Vessel.Components;
+using Vessel.Core;
+using Vessel.Helper;
+
+namespace Vessel;
+
+public static partial class Game
+{
+    private static void Initialize()
+    {
+        _prevElapsedTime = SDL.GetTicks() / 1000.0d; // avoids physics going crazy if engine takes too long loading stuff while in the first frame
+        
+        _engineReady = true;
+        InitializeWorldScripts();
+        CurrentWorld.RunSystems(CallbackType.Startup);
+    }
+    private static void Cleanup()
+    {
+        DeinitializeWorldScripts();
+        _engineReady = false;
+    }
+    
+
+    private static void Step()
+    {
+        Input.Reset();
+    }
+    static void Event(SDL.Event e)
+    {
+        if ((SDL.EventType)e.Type == SDL.EventType.Quit)
+            Game.Quit();
+        
+        Input.Update(e);
+    }
+
+    private static ulong _tickCount;
+    private static double _maxFrameTime = 0.25d; // ~4fps
+    private static double _prevElapsedTime;
+    private static void Update()
+    {
+        _tickCount++;
+        CurrentWorld.TickCount = _tickCount;
+        
+        double elapsedTime = SDL.GetTicks() / 1000.0d;
+        CurrentWorld.ElapsedTime = elapsedTime;
+        
+        double deltaTime = elapsedTime - _prevElapsedTime;
+        deltaTime = Math.Min(deltaTime, _maxFrameTime);
+        deltaTime *= Math.Max(0f, CurrentWorld.TimeScale);
+        CurrentWorld.DeltaTime = deltaTime;
+        _prevElapsedTime = elapsedTime;
+
+        UpdateWorldScripts(deltaTime);
+        CurrentWorld.RunSystems(CallbackType.Update);
+        UpdatePhysics(deltaTime, out double physicsAlpha);
+        UpdateAudio(deltaTime);
+        UpdateRendering(deltaTime, physicsAlpha);
+
+        PaceFrame(elapsedTime);
+    }
+    
+    private static double _physicsDeltaTimeAccumulator = 0d;
+    public static int MaxPhysicsUpdateSubsteps = 4;
+    private static void UpdatePhysics(double deltaTime, out double physicsAlpha)
+    {
+        double physicsDeltaTime = 1d / Game.TargetPhysicsFps;
+        CurrentWorld.PhysicsDeltaTime = physicsDeltaTime;
+        
+        _physicsDeltaTimeAccumulator += deltaTime;
+        int steps = 0;
+        while (_physicsDeltaTimeAccumulator >= physicsDeltaTime && steps < MaxPhysicsUpdateSubsteps)
+        {
+            PhysicsUpdateWorldScripts(physicsDeltaTime);
+            CurrentWorld.RunSystems(CallbackType.FixedUpdate);
+                
+            // TODO Physics            
+
+            _physicsDeltaTimeAccumulator -= physicsDeltaTime;
+            steps++;
+        }
+        
+        if (steps == MaxPhysicsUpdateSubsteps && _physicsDeltaTimeAccumulator >= physicsDeltaTime)
+            _physicsDeltaTimeAccumulator = 0.0;
+
+        physicsAlpha = _physicsDeltaTimeAccumulator / physicsDeltaTime;
+    }
+    
+    private static void UpdateAudio(double deltaTime)
+    {
+        
+    }
+    
+    static void UpdateRendering(double deltaTime, double physicsAlpha)
+    {
+        
+    }
+
+    
+    private static void PaceFrame(double initialElapsedTime)
+    {
+        if (Game.TargetFps <= 0) return;
+        
+        double targetDeltaTime = 1d / Game.TargetFps;
+        CurrentWorld.TargetDeltaTime = targetDeltaTime;
+        var targetElapsedTime = initialElapsedTime + targetDeltaTime;
+
+        double elapsedTime = SDL.GetTicksNS() / 1_000_000_000.0d;
+        var remainingTime = targetElapsedTime - elapsedTime;
+        if (elapsedTime < targetElapsedTime)
+            SDL.DelayPrecise((ulong)(remainingTime * 1_000_000_000.0d));
+    }
+}

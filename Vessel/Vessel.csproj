@@ -5,10 +5,14 @@
         <TargetFramework>net10.0</TargetFramework>
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
+
+        <AssemblyName>Vessel</AssemblyName>
+        <AssemblyVersion>1.0.0</AssemblyVersion>
     </PropertyGroup>
 
     <ItemGroup>
-      <PackageReference Include="ppy.SDL3-CS" Version="2026.722.0" />
+        <PackageReference Include="SDL3-CS" Version="3.4.18.1" />
+        <PackageReference Include="SDL3-CS.Linux" Version="3.4.18.1" />
     </ItemGroup>
 
 </Project>

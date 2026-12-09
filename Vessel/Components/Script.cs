@@ -1,8 +1,19 @@
 namespace Vessel.Components;
 
+public enum ProcessMode
+{
+    WhenPlaying,
+    WhenPaused,
+    Always,
+    Never
+}
+
 public struct ScriptComponent
 {
-    public Action? OnReady;
-    public Action<float>? OnUpdate;
-    public Action<float>? OnFixedUpdate;
+    public ProcessMode ProcessMode;
+    
+    public Action? OnSceneEnter;
+    public Action? OnSceneExit;
+    public Action<double>? OnUpdate;
+    public Action<double>? OnPhysicsUpdate;
 }
