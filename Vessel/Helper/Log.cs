@@ -6,8 +6,13 @@ namespace Vessel.Helper;
 
 public static class Log
 {
+    private static readonly Lock _lock = new();
     private static readonly StringBuilder Logs = new ();
-    public static string GetHistory() => Logs.ToString();
+    public static string GetHistory()
+    {
+        using (_lock.EnterScope())
+            return Logs.ToString();
+    }
 
     public delegate void LogHandler(string message);
 
@@ -17,32 +22,26 @@ public static class Log
         if (!clean)
             message = "INFO: " + message;
 
-        Logs.AppendLine(message);
-        Console.WriteLine(message);
-
-        OnInfo?.Invoke(message);
+        WriteLog(message, OnInfo);
     }
 
     public static LogHandler? OnWarning;
-    public static void Warning(string message)
-    {
-        message = "WARNING: " + message;
-
-        Logs.AppendLine(message);
-        Console.WriteLine(message);
-
-        OnWarning?.Invoke(message);
-    }
+    public static void Warning(string message) =>
+        WriteLog("WARNING: " + message, OnWarning);
 
     public static LogHandler? OnError;
-    public static void Error(string message)
+    public static void Error(string message) =>
+        WriteLog("ERROR: " + message, OnError);
+
+    private static void WriteLog(string message, LogHandler? handler)
     {
-        message = "ERROR: " + message;
+        using (_lock.EnterScope())
+        {
+            Logs.AppendLine(message);
+            Console.WriteLine(message);
+        }
 
-        Logs.AppendLine(message);
-        Console.WriteLine(message);
-
-        OnError?.Invoke(message);
+        handler?.Invoke(message);
     }
 
 }

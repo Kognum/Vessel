@@ -16,19 +16,24 @@ public static partial class Game
     public static int TargetFps = 0;
     public static int TargetPhysicsFps = 60;
 
+    private static readonly Lock _worldLock = new();
+
     public static World CurrentWorld
     {
         get;
         set
         {
-            DeinitializeWorldScripts();
-            field = value;
-            InitializeWorldScripts();
+            using (_worldLock.EnterScope())
+            {
+                DeinitializeWorldScripts();
+                field = value;
+                InitializeWorldScripts();
+            }
         }
     } = new ();
 
-    private static bool _engineReady = false;
-    private static bool _shouldQuit = false;
+    private static volatile bool _engineReady = false;
+    private static volatile bool _shouldQuit = false;
     private static IntPtr _window;
     public static void Run()
     {

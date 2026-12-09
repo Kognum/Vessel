@@ -1,23 +1,21 @@
+using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
+
 namespace Vessel.Core;
 
 public partial class World
 {
-    private readonly Dictionary<Type, IComponentPool> _componentPools = new();
+    private readonly ConcurrentDictionary<Type, IComponentPool> _componentPools = new();
     public int ComponentPoolCount => _componentPools.Count;
     
     public ComponentPool<T> GetPool<T>() where T : struct =>
         (ComponentPool<T>)GetPool(typeof(T));
-    public IComponentPool GetPool(Type type)
-    {
-        if (!_componentPools.TryGetValue(type, out var pool))
+    public IComponentPool GetPool(Type type) =>
+        _componentPools.GetOrAdd(type, static t =>
         {
-            var poolType = typeof(ComponentPool<>).MakeGenericType(type);
-            pool = (IComponentPool)Activator.CreateInstance(poolType)!;
-            _componentPools[type] = pool;
-        }
-
-        return pool;
-    }
+            var poolType = typeof(ComponentPool<>).MakeGenericType(t);
+            return (IComponentPool)Activator.CreateInstance(poolType)!;
+        });
 
     public void AddComponent<T>(Entity to, in T component) where T : struct =>
         GetPool<T>().AddComponent(in component, to);
@@ -54,6 +52,7 @@ public class ComponentPool<T> : IComponentPool
     public Entity[] DenseEntities => DenseToEntity;
 
     private int[] _sparse = new int[32];
+    private readonly Lock _lock = new();
 
     public ComponentPool()
     {
@@ -62,40 +61,61 @@ public class ComponentPool<T> : IComponentPool
 
     public void AddComponent(in T component, Entity to)
     {
-        EnsureSparseCapacity(to);
-        EnsureDenseCapacity(Count + 1);
+        using (_lock.EnterScope())
+        {
+            if (HasComponentUnsafe(to))
+            {
+                Dense[_sparse[to]] = component;
+                return;
+            }
 
-        int denseIndex = Count;
-        _sparse[to] = denseIndex;
-        DenseToEntity[denseIndex] = to;
-        Dense[denseIndex] = component;
-        Count++;
+            EnsureSparseCapacity(to);
+            EnsureDenseCapacity(Count + 1);
+
+            int denseIndex = Count;
+            _sparse[to] = denseIndex;
+            DenseToEntity[denseIndex] = to;
+            Dense[denseIndex] = component;
+            Count++;
+        }
     }
     public void AddBoxed(Entity to, object component) =>
         AddComponent((T)component, to);
 
     public ref T GetComponent(Entity of) =>
         ref Dense[_sparse[of]];
-    public bool HasComponent(Entity of) =>
+    public bool HasComponent(Entity of)
+    {
+        using (_lock.EnterScope())
+            return HasComponentUnsafe(of);
+    }
+
+    private bool HasComponentUnsafe(Entity of) =>
         of >= 0 && of < _sparse.Length && _sparse[of] != -1;
 
     public void RemoveComponent(Entity of)
     {
-        if (!HasComponent(of)) return;
-
-        int indexToRemove = _sparse[of];
-        int lastIndex = Count - 1;
-
-        if (indexToRemove < lastIndex)
+        using (_lock.EnterScope())
         {
-            Dense[indexToRemove] = Dense[lastIndex];
-            Entity lastEntity = DenseToEntity[lastIndex];
-            DenseToEntity[indexToRemove] = lastEntity;
-            _sparse[lastEntity] = indexToRemove;
-        }
+            if (!HasComponentUnsafe(of)) return;
 
-        _sparse[of] = -1;
-        Count--;
+            int indexToRemove = _sparse[of];
+            int lastIndex = Count - 1;
+
+            if (indexToRemove < lastIndex)
+            {
+                Dense[indexToRemove] = Dense[lastIndex];
+                Entity lastEntity = DenseToEntity[lastIndex];
+                DenseToEntity[indexToRemove] = lastEntity;
+                _sparse[lastEntity] = indexToRemove;
+            }
+
+            if (RuntimeHelpers.IsReferenceOrContainsReferences<T>())
+                Dense[lastIndex] = default;
+
+            _sparse[of] = -1;
+            Count--;
+        }
     }
 
     private void EnsureSparseCapacity(Entity entity)
