@@ -79,25 +79,25 @@ public static class Input
         }
     }
     
-    public enum InputBindingType { Key, Button, Axis }
-    public readonly record struct InputBinding(
-        InputBindingType Type, uint Code,
+    public enum BindingType { Key, Button, Axis }
+    public readonly record struct Binding(
+        BindingType Type, uint Code,
         float AxisSign = 1.0f, float AxisDeadzone = 0.2f)
     {
-        public static InputBinding FromKey(SDL.Keycode key) =>
-            new(InputBindingType.Key, (uint)key);
-        public static InputBinding FromButton(SDL.GamepadButton button) =>
-            new(InputBindingType.Button, (uint)button);
-        public static InputBinding FromAxis(SDL.GamepadAxis axis, bool positive, float deadzone = 0.2f) =>
-            new(InputBindingType.Axis, (uint)axis, positive ? 1f : -1f, deadzone);
+        public static Binding WithKey(SDL.Keycode key) =>
+            new(BindingType.Key, (uint)key);
+        public static Binding WithButton(SDL.GamepadButton button) =>
+            new(BindingType.Button, (uint)button);
+        public static Binding WithAxis(SDL.GamepadAxis axis, bool positive, float deadzone = 0.2f) =>
+            new(BindingType.Axis, (uint)axis, positive ? 1f : -1f, deadzone);
     }
-    private static readonly Dictionary<string, List<InputBinding>> _actions = new();
+    private static readonly Dictionary<string, List<Binding>> _actions = new();
     
-    public static void AddAction(string action, params InputBinding[] bindings)
+    public static void AddAction(string action, params Binding[] bindings)
     {
         if (!_actions.ContainsKey(action))
         {
-            var list = new List<InputBinding>();
+            var list = new List<Binding>();
             _actions[action] = list;
         }
         
@@ -116,13 +116,13 @@ public static class Input
             float strength = 0f; 
             switch(binding.Type)
             {
-                case InputBindingType.Key:
+                case BindingType.Key:
                     strength = IsKeyPressed((SDL.Keycode)binding.Code) ? 1f : 0f;
                     break;
-                case InputBindingType.Button:
+                case BindingType.Button:
                     strength = IsButtonPressed((SDL.GamepadButton)binding.Code) ? 1f : 0f;
                     break;
-                case InputBindingType.Axis:
+                case BindingType.Axis:
                     strength = GetAxisBindingStrength(binding, _axes);
                     break;
             }
@@ -145,13 +145,13 @@ public static class Input
             bool justPressed = false;
             switch(binding.Type)
             {
-                case InputBindingType.Key:
+                case BindingType.Key:
                     justPressed = IsKeyJustPressed((SDL.Keycode)binding.Code);
                     break;
-                case InputBindingType.Button:
+                case BindingType.Button:
                     justPressed = IsButtonJustPressed((SDL.GamepadButton)binding.Code);
                     break;
-                case InputBindingType.Axis:
+                case BindingType.Axis:
                     justPressed = 
                         GetAxisBindingStrength(binding, _axes) > 0f &&
                         GetAxisBindingStrength(binding, _prevAxes) <= 0f;
@@ -171,13 +171,13 @@ public static class Input
             bool justReleased = false;
             switch(binding.Type)
             {
-                case InputBindingType.Key:
+                case BindingType.Key:
                     justReleased = IsKeyJustReleased((SDL.Keycode)binding.Code);
                     break;
-                case InputBindingType.Button:
+                case BindingType.Button:
                     justReleased = IsButtonJustReleased((SDL.GamepadButton)binding.Code);
                     break;
-                case InputBindingType.Axis:
+                case BindingType.Axis:
                     justReleased =
                         GetAxisBindingStrength(binding, _axes) <= 0f &&
                         GetAxisBindingStrength(binding, _prevAxes) > 0f;
@@ -188,7 +188,7 @@ public static class Input
         return false;
     }
     
-    private static float GetAxisBindingStrength(InputBinding binding, Dictionary<SDL.GamepadAxis, float> source)
+    private static float GetAxisBindingStrength(Binding binding, Dictionary<SDL.GamepadAxis, float> source)
     {
         float raw = source.GetValueOrDefault((SDL.GamepadAxis)binding.Code, 0f);
         float signed = raw * binding.AxisSign;

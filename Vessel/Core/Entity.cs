@@ -1,4 +1,4 @@
-global using Entity = System.Int32;
+global using Entity = System.UInt64;
 
 using Vessel.Components;
 
@@ -6,12 +6,22 @@ namespace Vessel.Core
 {
     public partial class World
     {
-        private readonly Stack<Entity> _freeEntities = new();
-        private Entity _nextEntity = 0;
-        public int AliveEntityCount => _nextEntity - _freeEntities.Count;
+        private ulong _nextEntity = 1;
+        private readonly Dictionary<Entity, List<IComponentPool>> _entityPools = new();
 
-        public Entity AddRawEntity() =>
-            _freeEntities.Count > 0 ? _freeEntities.Pop() : _nextEntity++;
+        private readonly HashSet<Entity> _aliveEntities = new();
+        public int AliveEntityCount => _aliveEntities.Count;
+
+        public bool IsAlive(Entity entity) =>
+            entity != 0 && _aliveEntities.Contains(entity);
+
+        public Entity AddRawEntity()
+        {
+            Entity entity = _nextEntity++;
+            _aliveEntities.Add(entity);
+            return entity;
+        }
+
         public Entity AddEntity(
             string called,
             object[]? withComponents = null,
@@ -23,16 +33,16 @@ namespace Vessel.Core
             AddComponent(entity, new HierarchyComponent
             {
                 Name = called,
-                Parent = asChildOf ?? -1,
-                FirstChild = -1,
-                NextSibling = -1
+                Parent = asChildOf ?? 0,
+                FirstChild = 0,
+                NextSibling = 0
             });
 
             if (withComponents is not null)
                 foreach (var component in withComponents)
                     AddBoxedComponent(entity, component);
 
-            if (asChildOf.HasValue && HasComponent<HierarchyComponent>(asChildOf.Value))
+            if (asChildOf.HasValue && IsAlive(asChildOf.Value) && HasComponent<HierarchyComponent>(asChildOf.Value))
             {
                 ref var parentHierarchy = ref GetComponent<HierarchyComponent>(asChildOf.Value);
                 ref var currentHierarchy = ref GetComponent<HierarchyComponent>(entity);
@@ -42,7 +52,7 @@ namespace Vessel.Core
 
             if (withChildren != null)
                 foreach (var child in withChildren)
-                    if (HasComponent<HierarchyComponent>(child))
+                    if (IsAlive(child) && HasComponent<HierarchyComponent>(child))
                     {
                         ref var childHierarchy = ref GetComponent<HierarchyComponent>(child);
                         ref var currentHierarchy = ref GetComponent<HierarchyComponent>(entity);
@@ -54,12 +64,117 @@ namespace Vessel.Core
             return entity;
         }
 
-        public void RemoveEntity(Entity entity)
+        public void RemoveEntity(Entity entity, bool destroyChildren = true)
         {
-            foreach (var pool in _componentPools.Values)
-                pool.RemoveComponent(entity);
+            if (!IsAlive(entity)) return;
 
-            _freeEntities.Push(entity);
+            UnlinkFromParent(entity);
+
+            if (destroyChildren)
+            {
+                var toRemove = new Stack<Entity>();
+                toRemove.Push(entity);
+
+                while (toRemove.Count > 0)
+                {
+                    Entity current = toRemove.Pop();
+                    if (!IsAlive(current)) continue;
+
+                    if (HasComponent<HierarchyComponent>(current))
+                    {
+                        Entity child = GetComponent<HierarchyComponent>(current).FirstChild;
+                        while (child != 0 && IsAlive(child) && HasComponent<HierarchyComponent>(child))
+                        {
+                            Entity next = GetComponent<HierarchyComponent>(child).NextSibling;
+                            toRemove.Push(child);
+                            child = next;
+                        }
+                    }
+
+                    DestroySingleEntity(current);
+                }
+            }
+            else
+            {
+                if (HasComponent<HierarchyComponent>(entity))
+                {
+                    ref var hierarchy = ref GetComponent<HierarchyComponent>(entity);
+                    Entity child = hierarchy.FirstChild;
+                    while (child != 0 && IsAlive(child) && HasComponent<HierarchyComponent>(child))
+                    {
+                        ref var childHierarchy = ref GetComponent<HierarchyComponent>(child);
+                        Entity next = childHierarchy.NextSibling;
+                        childHierarchy.Parent = 0;
+                        childHierarchy.NextSibling = 0;
+                        child = next;
+                    }
+                    hierarchy.FirstChild = 0;
+                }
+
+                DestroySingleEntity(entity);
+            }
+        }
+        private void DestroySingleEntity(Entity entity)
+        {
+            if (_entityPools.TryGetValue(entity, out var pools))
+            {
+                for (int i = pools.Count - 1; i >= 0; i--)
+                    pools[i].RemoveComponent(entity);
+                _entityPools.Remove(entity);
+            }
+
+            _aliveEntities.Remove(entity);
+        }
+        private void UnlinkFromParent(Entity entity)
+        {
+            if (!HasComponent<HierarchyComponent>(entity)) return;
+
+            ref var entityHierarchy = ref GetComponent<HierarchyComponent>(entity);
+            Entity parent = entityHierarchy.Parent;
+            if (parent == 0 || !IsAlive(parent) || !HasComponent<HierarchyComponent>(parent))
+                return;
+
+            ref var parentHierarchy = ref GetComponent<HierarchyComponent>(parent);
+            if (parentHierarchy.FirstChild == entity)
+            {
+                parentHierarchy.FirstChild = entityHierarchy.NextSibling;
+            }
+            else
+            {
+                Entity prev = parentHierarchy.FirstChild;
+                while (prev != 0 && IsAlive(prev) && HasComponent<HierarchyComponent>(prev))
+                {
+                    ref var prevHierarchy = ref GetComponent<HierarchyComponent>(prev);
+                    if (prevHierarchy.NextSibling == entity)
+                    {
+                        prevHierarchy.NextSibling = entityHierarchy.NextSibling;
+                        break;
+                    }
+                    prev = prevHierarchy.NextSibling;
+                }
+            }
+
+            entityHierarchy.Parent = 0;
+            entityHierarchy.NextSibling = 0;
+        }
+
+        internal void TrackComponentAdded(Entity entity, IComponentPool pool)
+        {
+            if (!_entityPools.TryGetValue(entity, out var pools))
+            {
+                pools = new List<IComponentPool>();
+                _entityPools[entity] = pools;
+            }
+            pools.Add(pool);
+        }
+        internal void TrackComponentRemoved(Entity entity, IComponentPool pool)
+        {
+            if (_entityPools.TryGetValue(entity, out var pools))
+            {
+                pools.Remove(pool);
+                if (pools.Count == 0)
+                    _entityPools.Remove(entity);
+            }
         }
 
         public Entity FindEntity(string called)

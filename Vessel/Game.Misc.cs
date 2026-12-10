@@ -20,14 +20,7 @@ public static partial class Game
             c.OnSceneExit?.Invoke();
         });
     }
-    private static bool ShouldProcess(ProcessMode mode, bool isPaused) => mode switch
-    {
-        ProcessMode.Always => true,
-        ProcessMode.WhenPaused => isPaused,
-        ProcessMode.WhenPlaying => !isPaused,
-        _ => false
-    };
-
+    
     static void UpdateWorldScripts(double deltaTime)
     {
         CurrentWorld.Query<ScriptComponent>().ForEach((e, ref c) =>
@@ -44,4 +37,11 @@ public static partial class Game
                 c.OnPhysicsUpdate?.Invoke(deltaTime);
         });
     }
+    private static bool ShouldProcess(ProcessMode mode, bool isPaused) => mode switch
+    {
+        ProcessMode.Always => true,
+        ProcessMode.WhenPaused => isPaused,
+        ProcessMode.WhenPlaying => !isPaused,
+        _ => false
+    };
 }

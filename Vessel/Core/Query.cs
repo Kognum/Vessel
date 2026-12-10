@@ -1,8 +1,7 @@
-// Inspirado em como o entt e o flecs funcionam, feio porem
-// performa bem, talvez unificar queries em um tipo só com arrays,
-// mas por enquanto funciona. 
+// Inspired by entt and flecs
+// TODO Multi-threaded queries are commented out cuz the engine is NOT THREAD-SAFE for the time being
 
-// TODO Add a minimum threshold and consider range partitioning for ParallelForEach with large entity count.
+// using System.Collections.Concurrent;
 
 namespace Vessel.Core;
 
@@ -20,6 +19,8 @@ public delegate void QueryAction<T1, T2, T3>(Entity entity, ref T1 c1, ref T2 c2
 
 public partial class World
 {
+    // public const int ParallelThreshold = 256;
+    
     public Query<T> Query<T>() where T : struct =>
         new(GetPool<T>());
 
@@ -49,15 +50,24 @@ public readonly ref struct Query<T> where T : struct
             callback(_pool.DenseToEntity[i], ref _pool.Dense[i]);
     }
 
+    /*
     public void ParallelForEach(QueryAction<T> callback)
     {
         var pool = _pool;
         int count = pool.Count;
-        Parallel.For(0, count, i =>
+        if (count < World.ParallelThreshold)
         {
-            callback(pool.DenseToEntity[i], ref pool.Dense[i]);
+            ForEach(callback);
+            return;
+        }
+
+        Parallel.ForEach(Partitioner.Create(0, count), range =>
+        {
+            for (int i = range.Item1; i < range.Item2; i++)
+                callback(pool.DenseToEntity[i], ref pool.Dense[i]);
         });
     }
+    */
 }
 
 public readonly ref struct Query<T1, T2> 
@@ -97,26 +107,40 @@ public readonly ref struct Query<T1, T2>
         }
     }
 
+    /*
     public void ParallelForEach(QueryAction<T1, T2> callback)
     {
         var pool1 = _pool1;
         var pool2 = _pool2;
+        int minCount = Math.Min(pool1.Count, pool2.Count);
+        if (minCount < World.ParallelThreshold)
+        {
+            ForEach(callback);
+            return;
+        }
 
         if (pool1.Count <= pool2.Count)
-            Parallel.For(0, pool1.Count, i =>
+            Parallel.ForEach(Partitioner.Create(0, pool1.Count), range =>
             {
-                Entity entity = pool1.DenseToEntity[i];
-                if (pool2.HasComponent(entity))
-                    callback(entity, ref pool1.Dense[i], ref pool2.GetComponent(entity));
+                for (int i = range.Item1; i < range.Item2; i++)
+                {
+                    Entity entity = pool1.DenseToEntity[i];
+                    if (pool2.HasComponent(entity))
+                        callback(entity, ref pool1.Dense[i], ref pool2.GetComponent(entity));
+                }
             });
         else
-            Parallel.For(0, pool2.Count, i =>
+            Parallel.ForEach(Partitioner.Create(0, pool2.Count), range =>
             {
-                Entity entity = pool2.DenseToEntity[i];
-                if (pool1.HasComponent(entity))
-                    callback(entity, ref pool1.GetComponent(entity), ref pool2.Dense[i]);
+                for (int i = range.Item1; i < range.Item2; i++)
+                {
+                    Entity entity = pool2.DenseToEntity[i];
+                    if (pool1.HasComponent(entity))
+                        callback(entity, ref pool1.GetComponent(entity), ref pool2.Dense[i]);
+                }
             });
     }
+    */
 }
 
 public readonly ref struct Query<T1, T2, T3>
@@ -169,32 +193,49 @@ public readonly ref struct Query<T1, T2, T3>
         }
     }
 
+    /*
     public void ParallelForEach(QueryAction<T1, T2, T3> callback)
     {
         var pool1 = _pool1;
         var pool2 = _pool2;
         var pool3 = _pool3;
+        int minCount = Math.Min(pool1.Count, Math.Min(pool2.Count, pool3.Count));
+        if (minCount < World.ParallelThreshold)
+        {
+            ForEach(callback);
+            return;
+        }
 
         if (pool1.Count <= pool2.Count && pool1.Count <= pool3.Count)
-            Parallel.For(0, pool1.Count, i =>
+            Parallel.ForEach(Partitioner.Create(0, pool1.Count), range =>
             {
-                Entity entity = pool1.DenseToEntity[i];
-                if (pool2.HasComponent(entity) && pool3.HasComponent(entity))
-                    callback(entity, ref pool1.Dense[i], ref pool2.GetComponent(entity), ref pool3.GetComponent(entity));
+                for (int i = range.Item1; i < range.Item2; i++)
+                {
+                    Entity entity = pool1.DenseToEntity[i];
+                    if (pool2.HasComponent(entity) && pool3.HasComponent(entity))
+                        callback(entity, ref pool1.Dense[i], ref pool2.GetComponent(entity), ref pool3.GetComponent(entity));
+                }
             });
         else if (pool2.Count <= pool1.Count && pool2.Count <= pool3.Count)
-            Parallel.For(0, pool2.Count, i =>
+            Parallel.ForEach(Partitioner.Create(0, pool2.Count), range =>
             {
-                Entity entity = pool2.DenseToEntity[i];
-                if (pool1.HasComponent(entity) && pool3.HasComponent(entity))
-                    callback(entity, ref pool1.GetComponent(entity), ref pool2.Dense[i], ref pool3.GetComponent(entity));
+                for (int i = range.Item1; i < range.Item2; i++)
+                {
+                    Entity entity = pool2.DenseToEntity[i];
+                    if (pool1.HasComponent(entity) && pool3.HasComponent(entity))
+                        callback(entity, ref pool1.GetComponent(entity), ref pool2.Dense[i], ref pool3.GetComponent(entity));
+                }
             });
         else
-            Parallel.For(0, pool3.Count, i =>
+            Parallel.ForEach(Partitioner.Create(0, pool3.Count), range =>
             {
-                Entity entity = pool3.DenseToEntity[i];
-                if (pool1.HasComponent(entity) && pool2.HasComponent(entity))
-                    callback(entity, ref pool1.GetComponent(entity), ref pool2.GetComponent(entity), ref pool3.Dense[i]);
+                for (int i = range.Item1; i < range.Item2; i++)
+                {
+                    Entity entity = pool3.DenseToEntity[i];
+                    if (pool1.HasComponent(entity) && pool2.HasComponent(entity))
+                        callback(entity, ref pool1.GetComponent(entity), ref pool2.GetComponent(entity), ref pool3.Dense[i]);
+                }
             });
     }
+    */
 }

@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace Vessel.Core;
 
 public partial class World
@@ -7,12 +9,13 @@ public partial class World
     
     public ComponentPool<T> GetPool<T>() where T : struct =>
         (ComponentPool<T>)GetPool(typeof(T));
-    public IComponentPool GetPool(Type type)
+    public IComponentPool GetPool(Type type) // TODO This function wont work if compiled in NativeAOT, not a problem for now
     {
         if (!_componentPools.TryGetValue(type, out var pool))
         {
             var poolType = typeof(ComponentPool<>).MakeGenericType(type);
             pool = (IComponentPool)Activator.CreateInstance(poolType)!;
+            pool.Bind(this);
             _componentPools[type] = pool;
         }
 
@@ -30,8 +33,8 @@ public partial class World
     
     private void AddBoxedComponent(Entity to, object component)
     {
-        var compType = component.GetType();
-        var pool = GetPool(compType);
+        var componentType = component.GetType();
+        var pool = GetPool(componentType);
         pool.AddBoxed(to, component);
     }
 }
@@ -43,6 +46,7 @@ public interface IComponentPool
     bool HasComponent(Entity of);
     void RemoveComponent(Entity of);
     void AddBoxed(Entity to, object component);
+    internal void Bind(World world);
 }
 public class ComponentPool<T> : IComponentPool
     where T : struct
@@ -53,16 +57,25 @@ public class ComponentPool<T> : IComponentPool
 
     public Entity[] DenseEntities => DenseToEntity;
 
-    private int[] _sparse = new int[32];
+    private readonly Dictionary<Entity, int> _sparse = new();
+    private World? _world;
 
-    public ComponentPool()
+    void IComponentPool.Bind(World world)
     {
-        Array.Fill(_sparse, -1);
+        _world = world;
     }
 
     public void AddComponent(in T component, Entity to)
     {
-        EnsureSparseCapacity(to);
+        if (to == 0)
+            throw new ArgumentException("Cannot add component to an invalid entity.", nameof(to));
+
+        if (_sparse.TryGetValue(to, out int existingIndex))
+        {
+            Dense[existingIndex] = component;
+            return;
+        }
+
         EnsureDenseCapacity(Count + 1);
 
         int denseIndex = Count;
@@ -70,20 +83,35 @@ public class ComponentPool<T> : IComponentPool
         DenseToEntity[denseIndex] = to;
         Dense[denseIndex] = component;
         Count++;
+        _world?.TrackComponentAdded(to, this);
     }
-    public void AddBoxed(Entity to, object component) =>
-        AddComponent((T)component, to);
+    public void AddBoxed(Entity to, object component) => AddComponent((T)component, to);
 
-    public ref T GetComponent(Entity of) =>
-        ref Dense[_sparse[of]];
+    private void EnsureDenseCapacity(int required)
+    {
+        if (required > Dense.Length)
+        {
+            int newSize = Math.Max(required, Dense.Length * 2);
+            Array.Resize(ref Dense, newSize);
+            Array.Resize(ref DenseToEntity, newSize);
+        }
+    }
+
+    public ref T GetComponent(Entity of)
+    {
+        if (!_sparse.TryGetValue(of, out int denseIndex))
+            throw new KeyNotFoundException($"Entity {of} does not have component {typeof(T).Name}.");
+
+        return ref Dense[denseIndex];
+    }
+
     public bool HasComponent(Entity of) =>
-        of >= 0 && of < _sparse.Length && _sparse[of] != -1;
+        of != 0 && _sparse.ContainsKey(of);
 
     public void RemoveComponent(Entity of)
     {
-        if (!HasComponent(of)) return;
+        if (!_sparse.Remove(of, out int indexToRemove)) return;
 
-        int indexToRemove = _sparse[of];
         int lastIndex = Count - 1;
 
         if (indexToRemove < lastIndex)
@@ -94,27 +122,8 @@ public class ComponentPool<T> : IComponentPool
             _sparse[lastEntity] = indexToRemove;
         }
 
-        _sparse[of] = -1;
         Count--;
-    }
-
-    private void EnsureSparseCapacity(Entity entity)
-    {
-        if (entity >= _sparse.Length)
-        {
-            int oldSize = _sparse.Length;
-            int newSize = Math.Max(entity + 1, oldSize * 2);
-            Array.Resize(ref _sparse, newSize);
-            Array.Fill(_sparse, -1, oldSize, newSize - oldSize);
-        }
-    }
-    private void EnsureDenseCapacity(int required)
-    {
-        if (required > Dense.Length)
-        {
-            int newSize = Math.Max(required, Dense.Length * 2);
-            Array.Resize(ref Dense, newSize);
-            Array.Resize(ref DenseToEntity, newSize);
-        }
+        if (RuntimeHelpers.IsReferenceOrContainsReferences<T>()) Dense[lastIndex] = default; // Clears the empty slot when T contains managed references (a.k.a. memory management for the weak and the coward)
+        _world?.TrackComponentRemoved(of, this);
     }
 }
