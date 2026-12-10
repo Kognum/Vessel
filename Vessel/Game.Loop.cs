@@ -34,6 +34,7 @@ public static partial class Game
             Game.Quit();
         
         Input.Update(e);
+        CurrentWorld.RunSystems(CallbackType.Input);
     }
 
     private static ulong _tickCount;
@@ -53,8 +54,8 @@ public static partial class Game
         CurrentWorld.DeltaTime = deltaTime;
         _prevElapsedTime = elapsedTime;
 
-        UpdateWorldScripts(deltaTime);
         CurrentWorld.RunSystems(CallbackType.Update);
+        UpdateWorldScripts(deltaTime);
         UpdatePhysics(deltaTime, out double physicsAlpha);
         UpdateAudio(deltaTime);
         UpdateRendering(deltaTime, physicsAlpha);
@@ -74,7 +75,7 @@ public static partial class Game
         while (_physicsDeltaTimeAccumulator >= physicsDeltaTime && steps < MaxPhysicsUpdateSubsteps)
         {
             PhysicsUpdateWorldScripts(physicsDeltaTime);
-            CurrentWorld.RunSystems(CallbackType.FixedUpdate);
+            CurrentWorld.RunSystems(CallbackType.PhysicsUpdate);
                 
             // TODO Physics            
 
@@ -95,7 +96,7 @@ public static partial class Game
     
     static void UpdateRendering(double deltaTime, double physicsAlpha)
     {
-        
+        CurrentWorld.RunSystems(CallbackType.Draw);
     }
 
     

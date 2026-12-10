@@ -4,7 +4,9 @@ public enum CallbackType
 {
     Startup, 
     Update, 
-    FixedUpdate
+    PhysicsUpdate,
+    Input,
+    Draw
 }
 
 public partial class World
@@ -13,7 +15,9 @@ public partial class World
     {
         [CallbackType.Startup] = new(),
         [CallbackType.Update] = new(),
-        [CallbackType.FixedUpdate] = new()
+        [CallbackType.PhysicsUpdate] = new(),
+        [CallbackType.Input] = new (),
+        [CallbackType.Draw] = new ()
     };
     
     public void AddSystem(Action<World> system, CallbackType at) =>
