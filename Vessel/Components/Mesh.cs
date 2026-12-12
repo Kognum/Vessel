@@ -1,0 +1,49 @@
+using System.Numerics;
+using Vessel.Servers.Graphics;
+
+namespace Vessel.Components;
+
+public struct MeshComponent
+{
+    public CpuMesh Mesh = new ();
+    public GpuMesh? GpuBuffers { get; internal set; } = null; // set by GraphicsServer, not most optimal way but works
+    
+    public MaterialData[] Materials = Array.Empty<MaterialData>(); // change to a List<> if giving too much headache
+    
+    public Matrix4x4 WorldMatrix = Matrix4x4.Identity;
+    public bool Visible = true;
+    public bool CastShadow = true;
+
+    public MeshComponent() { }
+}
+
+public struct MaterialData
+{
+    public string Uuid { get; } = Guid.NewGuid().ToString();
+    public string Name = "Default";
+    
+    public Vector3 BaseColorLinear = Vector3.One;
+    public float Roughness = 1.0f;
+    public float Metalic = 0.0f;
+    public float Specular = 0.5f;
+
+    public bool DoubleSided = false;
+
+    public CpuTexture? DiffuseMap = null;
+    public GpuTexture? GpuDiffuseTexture = null;
+
+    public MaterialData() { }
+
+    public static Vector3 SrgbHexToLinear(uint hex)
+    {
+        float r = ((hex >> 16) & 0xFF) / 255f;
+        float g = ((hex >> 8) & 0xFF) / 255f;
+        float b = (hex & 0xFF) / 255f;
+        return new Vector3(SrgbToLinear(r), SrgbToLinear(g), SrgbToLinear(b));
+    }
+
+    public static float SrgbToLinear(float c)
+    {
+        return c <= 0.04045f ? c / 12.92f : MathF.Pow((c + 0.055f) / 1.055f, 2.4f);
+    }
+}

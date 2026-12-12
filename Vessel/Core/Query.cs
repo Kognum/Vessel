@@ -1,8 +1,6 @@
 // Inspired by entt and flecs
 // TODO Multi-threaded queries are commented out cuz the engine is NOT THREAD-SAFE for the time being
 
-// using System.Collections.Concurrent;
-
 namespace Vessel.Core;
 
 public delegate void QueryAction<T>(Entity entity, ref T component) 

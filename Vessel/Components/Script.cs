@@ -10,10 +10,12 @@ public enum ProcessMode
 
 public struct ScriptComponent
 {
-    public ProcessMode ProcessMode;
+    public ProcessMode ProcessMode = ProcessMode.WhenPlaying;
     
-    public Action? OnSceneEnter;
-    public Action? OnSceneExit;
-    public Action<double>? OnUpdate;
-    public Action<double>? OnPhysicsUpdate;
+    public Action? OnSceneEnter = null;
+    public Action? OnSceneExit = null;
+    public Action<double>? OnUpdate = null;
+    public Action<double>? OnPhysicsUpdate = null;
+
+    public ScriptComponent() { }
 }

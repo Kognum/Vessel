@@ -52,8 +52,12 @@ namespace Vessel.Core
 
             if (withChildren != null)
                 foreach (var child in withChildren)
-                    if (IsAlive(child) && HasComponent<HierarchyComponent>(child))
+                    if (child != entity && IsAlive(child) && HasComponent<HierarchyComponent>(child))
                     {
+                        if (GetComponent<HierarchyComponent>(child).Parent == entity)
+                            continue;
+
+                        UnlinkFromParent(child);
                         ref var childHierarchy = ref GetComponent<HierarchyComponent>(child);
                         ref var currentHierarchy = ref GetComponent<HierarchyComponent>(entity);
                         childHierarchy.Parent = entity;

@@ -1,0 +1,541 @@
+using System.Numerics;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using SDL3;
+using Vessel.Components;
+using Vessel.Helper;
+using Vessel.Servers.Graphics;
+
+namespace Vessel.Servers;
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct GpuLight
+{
+    public Vector4 PositionRange;
+    public Vector4 DirectionCosOuter;
+    public Vector4 ColorIntensity;
+    public uint Type;
+    public float CosInner;
+    public int ShadowIndex;
+    public float ShadowBias;
+}
+
+[InlineArray(GraphicsServer.MaxLights)]
+internal struct GpuLightArray
+{
+    private GpuLight _element0;
+}
+
+[InlineArray(GraphicsServer.MaxSpotShadows)]
+internal struct SpotShadowMatrixArray
+{
+    private Matrix4x4 _element0;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct CompositeUniforms
+{
+    public Matrix4x4 ProjInv, CamWorld, Cascade0, Cascade1, Cascade2, Cascade3;
+    public Vector4 Splits, CamPos;
+    public float Exposure;
+    public uint CsmEnabled;
+    public uint HasEnvironment;
+    public float AmbientIntensity;
+    public Vector4 EnvironmentSh0, EnvironmentSh1, EnvironmentSh2, EnvironmentSh3, EnvironmentSh4,
+        EnvironmentSh5, EnvironmentSh6, EnvironmentSh7, EnvironmentSh8;
+    public float SkyboxExposure;
+    public uint EncodeSrgb;
+    public uint LightCount;
+    public uint TonemappingMode;
+    public Vector4 BackgroundColor;
+    public Vector4 AmbientLightColor;
+    public uint AmbientLightSource;
+    public Vector3 AmbientPadding;
+    public GpuLightArray Lights;
+    public SpotShadowMatrixArray SpotShadowMatrices;
+}
+
+public static partial class GraphicsServer
+{
+    internal const int MaxLights = 64;
+
+    private static bool _encodeSrgb;
+    private static IntPtr _gbufferPipeline, _doubleSidedPipeline, _compositePipeline;
+    private static GpuTexture _white = null!;
+    private static GpuTexture? _depth, _normal, _albedo;
+    private static CpuTexture? _cachedEnvironmentTexture;
+    private static GpuTexture? _gpuEnvironmentTexture;
+    private static readonly Vector4[] _environmentDiffuseSh = new Vector4[9];
+    private static readonly MaterialData _defaultMaterial = new();
+
+    private static void InitializeRenderer()
+    {
+        var swapchainFormat = SDL.GetGPUSwapchainTextureFormat(_ctx.Device, _ctx.Window);
+        _encodeSrgb = swapchainFormat is not (SDL.GPUTextureFormat.R8G8B8A8UnormSRGB or SDL.GPUTextureFormat.B8G8R8A8UnormSRGB);
+
+        _gbufferPipeline = CreateShaderPipeline(
+            "gbuffer.vert", "gbuffer.frag",
+            [SDL.GPUTextureFormat.R16G16B16A16Float, SDL.GPUTextureFormat.R8G8B8A8Unorm],
+            true, cull: true);
+        _doubleSidedPipeline = CreateShaderPipeline(
+            "gbuffer.vert", "gbuffer.frag",
+            [SDL.GPUTextureFormat.R16G16B16A16Float, SDL.GPUTextureFormat.R8G8B8A8Unorm],
+            true);
+        _compositePipeline = CreateShaderPipeline(
+            "lighting_composite.vert", "lighting_composite.frag",
+            [swapchainFormat],
+            false, mesh: false);
+
+        InitializeShadows();
+
+        _white = new GpuTexture(_ctx, 1, 1, SDL.GPUTextureFormat.R8G8B8A8Unorm, SDL.GPUTextureUsageFlags.Sampler);
+        _white.UploadLayer<byte>([255, 255, 255, 255], 4);
+    }
+
+    private static void CleanupRenderer()
+    {
+        SDL.WaitForGPUIdle(_ctx.Device);
+
+        var meshPool = Game.CurrentWorld.GetPool<MeshComponent>();
+        for (int i = 0; i < meshPool.Count; i++)
+        {
+            DisposeMeshResources(ref meshPool.Dense[i]);
+        }
+
+        _depth?.Dispose();
+        _depth = null;
+        _normal?.Dispose();
+        _normal = null;
+        _albedo?.Dispose();
+        _albedo = null;
+
+        _gpuEnvironmentTexture?.Dispose();
+        _gpuEnvironmentTexture = null;
+        _cachedEnvironmentTexture = null;
+        Array.Clear(_environmentDiffuseSh);
+
+        _white?.Dispose();
+        _white = null!;
+
+        ShutdownShadows();
+
+        if (_gbufferPipeline != IntPtr.Zero)
+        {
+            SDL.ReleaseGPUGraphicsPipeline(_ctx.Device, _gbufferPipeline);
+            _gbufferPipeline = IntPtr.Zero;
+        }
+        if (_doubleSidedPipeline != IntPtr.Zero)
+        {
+            SDL.ReleaseGPUGraphicsPipeline(_ctx.Device, _doubleSidedPipeline);
+            _doubleSidedPipeline = IntPtr.Zero;
+        }
+        if (_compositePipeline != IntPtr.Zero)
+        {
+            SDL.ReleaseGPUGraphicsPipeline(_ctx.Device, _compositePipeline);
+            _compositePipeline = IntPtr.Zero;
+        }
+    }
+
+    private static void PrepareSceneResources()
+    {
+        PrepareEnvironment();
+
+        var pool = Game.CurrentWorld.GetPool<MeshComponent>();
+        for (int i = 0; i < pool.Count; i++)
+        {
+            ref var instance = ref pool.Dense[i];
+
+            if (instance.GpuBuffers == null && instance.Mesh.Vertices.Length > 0 && instance.Mesh.Indices.Length > 0)
+                instance.GpuBuffers = new GpuMesh(_ctx, instance.Mesh);
+
+            for (int m = 0; m < instance.Materials.Length; m++)
+            {
+                ref var material = ref instance.Materials[m];
+                if (material.GpuDiffuseTexture != null || material.DiffuseMap?.Rgba8Data == null)
+                    continue;
+
+                var data = material.DiffuseMap;
+                var texture = new GpuTexture(
+                    _ctx, data.Width, data.Height, SDL.GPUTextureFormat.R8G8B8A8UnormSRGB,
+                    SDL.GPUTextureUsageFlags.Sampler, filter: SDL.GPUFilter.Linear,
+                    addressMode: SDL.GPUSamplerAddressMode.Repeat);
+                try
+                {
+                    texture.UploadLayer(data.Rgba8Data, 4);
+                    material.GpuDiffuseTexture = texture;
+                }
+                catch
+                {
+                    texture.Dispose();
+                    throw;
+                }
+            }
+        }
+    }
+
+    private static void ResizeRenderTargets(int width, int height)
+    {
+        if (_depth?.Width == width && _depth.Height == height)
+            return;
+
+        _depth?.Dispose();
+        _normal?.Dispose();
+        _albedo?.Dispose();
+
+        _depth = new(_ctx, width, height, SDL.GPUTextureFormat.D32Float, SDL.GPUTextureUsageFlags.DepthStencilTarget | SDL.GPUTextureUsageFlags.Sampler);
+        _normal = new(_ctx, width, height, SDL.GPUTextureFormat.R16G16B16A16Float, SDL.GPUTextureUsageFlags.ColorTarget | SDL.GPUTextureUsageFlags.Sampler);
+        _albedo = new(_ctx, width, height, SDL.GPUTextureFormat.R8G8B8A8Unorm, SDL.GPUTextureUsageFlags.ColorTarget | SDL.GPUTextureUsageFlags.Sampler);
+    }
+
+    public static void Draw()
+    {
+        PrepareSceneResources();
+
+        var command = Assert.SdlPointer(SDL.AcquireGPUCommandBuffer(_ctx.Device));
+        if (!SDL.WaitAndAcquireGPUSwapchainTexture(command, _ctx.Window, out var swapchain, out uint width, out uint height))
+        {
+            SDL.CancelGPUCommandBuffer(command);
+            throw new InvalidOperationException(SDL.GetError());
+        }
+
+        if (swapchain == IntPtr.Zero || width == 0 || height == 0)
+        {
+            Assert.SdlCondition(SDL.SubmitGPUCommandBuffer(command));
+            return;
+        }
+
+        UpdateWorldMatrices();
+        ResizeRenderTargets((int)width, (int)height);
+
+        var fallbackCamera = new CameraComponent();
+        ref var camera = ref GetCurrentCamera(out var cameraTransform, ref fallbackCamera);
+        camera.Aspect = (float)width / height;
+        UpdateCameraMatrices(ref camera, cameraTransform);
+
+        var compositeUniforms = new CompositeUniforms();
+        int spotShadowCount = PopulateLights(
+            ref compositeUniforms.Lights,
+            ref compositeUniforms.SpotShadowMatrices,
+            out uint lightCount,
+            out bool csmEnabled,
+            out Vector3 csmLightDir
+        );
+        compositeUniforms.LightCount = lightCount;
+        compositeUniforms.CsmEnabled = csmEnabled ? 1u : 0u;
+
+        ExecuteShadows(command, in camera, csmEnabled, csmLightDir);
+        ExecuteSpotShadows(command, spotShadowCount);
+        DrawGBuffer(command, in camera);
+        DrawComposite(command, swapchain, in camera, ref compositeUniforms);
+
+        Assert.SdlCondition(SDL.SubmitGPUCommandBuffer(command));
+    }
+
+    private static unsafe void DrawGBuffer(IntPtr command, in CameraComponent camera)
+    {
+        SDL.GPUColorTargetInfo* targets = stackalloc SDL.GPUColorTargetInfo[2];
+        targets[0] = ColorTarget(_normal!.Handle);
+        targets[1] = ColorTarget(_albedo!.Handle);
+
+        var depth = new SDL.GPUDepthStencilTargetInfo
+        {
+            Texture = _depth!.Handle,
+            ClearDepth = 1,
+            LoadOp = SDL.GPULoadOp.Clear,
+            StoreOp = SDL.GPUStoreOp.Store,
+            StencilLoadOp = SDL.GPULoadOp.DontCare,
+            StencilStoreOp = SDL.GPUStoreOp.DontCare
+        };
+
+        var pass = Assert.SdlPointer(SDL.BeginGPURenderPass(command, (IntPtr)targets, 2, in depth));
+        var pool = Game.CurrentWorld.GetPool<MeshComponent>();
+
+        for (int i = 0; i < pool.Count; i++)
+        {
+            ref readonly var instance = ref pool.Dense[i];
+            if (!instance.Visible || instance.GpuBuffers == null)
+                continue;
+
+            BindMesh(pass, instance.GpuBuffers);
+            Matrix4x4.Invert(instance.WorldMatrix, out var inverse);
+            Matrix4x4 normalMat = Matrix4x4.Transpose(inverse);
+
+            if (instance.Mesh.Groups.Count == 0)
+            {
+                var material = instance.Materials.Length > 0 ? instance.Materials[0] : _defaultMaterial;
+                DrawSubmesh(pass, command, in camera, instance.WorldMatrix, normalMat, in material, instance.GpuBuffers.IndexCount, 0);
+            }
+            else
+            {
+                foreach (var group in instance.Mesh.Groups)
+                {
+                    var material = (uint)group.MaterialIndex < (uint)instance.Materials.Length
+                        ? instance.Materials[group.MaterialIndex]
+                        : _defaultMaterial;
+                    DrawSubmesh(pass, command, in camera, instance.WorldMatrix, normalMat, in material, group.IndexCount, group.StartIndex);
+                }
+            }
+        }
+
+        SDL.EndGPURenderPass(pass);
+    }
+
+    private static void DrawSubmesh(
+        IntPtr pass,
+        IntPtr command,
+        in CameraComponent camera,
+        Matrix4x4 worldMatrix,
+        Matrix4x4 normalMat,
+        in MaterialData material,
+        int indexCount,
+        int startIndex)
+    {
+        SDL.BindGPUGraphicsPipeline(pass, material.DoubleSided ? _doubleSidedPipeline : _gbufferPipeline);
+        var uniforms = new GBufferUniforms
+        {
+            ViewProj = camera.ViewProjectionMatrix,
+            Model = worldMatrix,
+            NormalMat = normalMat,
+            BaseColor = new Vector4(material.BaseColorLinear, 1f),
+            HasTexture = material.GpuDiffuseTexture != null ? 1u : 0u,
+            Roughness = material.Roughness,
+            Metalness = material.Metalic,
+            Specular = material.Specular
+        };
+        PushVertex(command, uniforms);
+        PushFragment(command, uniforms);
+        SDL.BindGPUFragmentSamplers(pass, 0, [(material.GpuDiffuseTexture ?? _white).Binding], 1);
+        SDL.DrawGPUIndexedPrimitives(pass, (uint)indexCount, 1, (uint)startIndex, 0, 0);
+    }
+
+    private static unsafe void DrawComposite(
+        IntPtr command,
+        IntPtr swapchain,
+        in CameraComponent camera,
+        ref CompositeUniforms uniforms)
+    {
+        var output = ColorTarget(swapchain);
+        var pass = Assert.SdlPointer(SDL.BeginGPURenderPass(command, (IntPtr)(&output), 1, IntPtr.Zero));
+        SDL.BindGPUGraphicsPipeline(pass, _compositePipeline);
+
+        var env = Game.CurrentWorld.Environment;
+
+        uniforms.ProjInv = camera.ProjectionMatrixInverse;
+        uniforms.CamWorld = camera.CameraWorldMatrix;
+        uniforms.Cascade0 = _cascadeViewProj[0];
+        uniforms.Cascade1 = _cascadeViewProj[1];
+        uniforms.Cascade2 = _cascadeViewProj[2];
+        uniforms.Cascade3 = _cascadeViewProj[3];
+        uniforms.Splits = _cascadeSplits;
+        uniforms.CamPos = new Vector4(camera.CameraWorldMatrix.Translation, 1f);
+        uniforms.Exposure = MathF.Max(0f, env.TonemappingExposure);
+        uniforms.HasEnvironment = _gpuEnvironmentTexture != null ? 1u : 0u;
+        uniforms.AmbientIntensity = 1f;
+        uniforms.EnvironmentSh0 = _environmentDiffuseSh[0];
+        uniforms.EnvironmentSh1 = _environmentDiffuseSh[1];
+        uniforms.EnvironmentSh2 = _environmentDiffuseSh[2];
+        uniforms.EnvironmentSh3 = _environmentDiffuseSh[3];
+        uniforms.EnvironmentSh4 = _environmentDiffuseSh[4];
+        uniforms.EnvironmentSh5 = _environmentDiffuseSh[5];
+        uniforms.EnvironmentSh6 = _environmentDiffuseSh[6];
+        uniforms.EnvironmentSh7 = _environmentDiffuseSh[7];
+        uniforms.EnvironmentSh8 = _environmentDiffuseSh[8];
+        uniforms.SkyboxExposure = MathF.Max(0f, env.TonemappingExposure);
+        uniforms.EncodeSrgb = _encodeSrgb ? 1u : 0u;
+        uniforms.TonemappingMode = (uint)env.Tonemapping;
+        uniforms.BackgroundColor = new Vector4(env.BackgroundColor, 1f);
+        uniforms.AmbientLightColor = new Vector4(env.AmbientLightColor, 1f);
+        uniforms.AmbientLightSource = (uint)env.AmbientLightSource;
+
+        PushFragment(command, uniforms);
+
+        var samplers = new[]
+        {
+            _depth!.Binding,
+            _normal!.Binding,
+            _albedo!.Binding,
+            _shadowMapArray.Binding,
+            (_gpuEnvironmentTexture ?? _white).Binding,
+            _spotShadowMapArray.Binding
+        };
+        SDL.BindGPUFragmentSamplers(pass, 0, samplers, (uint)samplers.Length);
+        SDL.DrawGPUPrimitives(pass, 3, 1, 0, 0);
+        SDL.EndGPURenderPass(pass);
+    }
+
+    private static int PopulateLights(
+        ref GpuLightArray lights,
+        ref SpotShadowMatrixArray spotShadowMatrices,
+        out uint lightCount,
+        out bool csmEnabled,
+        out Vector3 csmLightDir)
+    {
+        var pool = Game.CurrentWorld.GetPool<LightComponent>();
+        int count = Math.Min(pool.Count, MaxLights);
+        int spotShadowCount = 0;
+        bool hasCsmLight = false;
+        csmEnabled = false;
+        csmLightDir = Vector3.UnitY;
+
+        for (int i = 0; i < count; i++)
+        {
+            ref readonly var light = ref pool.Dense[i];
+            Entity entity = pool.DenseToEntity[i];
+            var transform = Game.CurrentWorld.HasComponent<TransformComponent>(entity)
+                ? Game.CurrentWorld.GetComponent<TransformComponent>(entity)
+                : new TransformComponent();
+
+            var rotation = Quaternion.CreateFromYawPitchRoll(
+                transform.RotationRadians.Y,
+                transform.RotationRadians.X,
+                transform.RotationRadians.Z
+            );
+            Vector3 forward = Vector3.Normalize(Vector3.Transform(Vector3.UnitZ, rotation));
+
+            Vector4 positionRange = new(transform.Position, light.Range);
+            Vector4 directionCosOuter = Vector4.Zero;
+            float cosInner = 0f;
+            int shadowIndex = -1;
+
+            if (light.Type == LightType.Directional)
+            {
+                Vector3 dirToSource = -forward;
+                directionCosOuter = new Vector4(dirToSource, 0f);
+
+                if (!hasCsmLight && light.CastShadow)
+                {
+                    hasCsmLight = true;
+                    csmEnabled = true;
+                    csmLightDir = dirToSource;
+                    shadowIndex = 0;
+                }
+            }
+            else if (light.Type == LightType.Spot)
+            {
+                float halfAngleRad = Math.Clamp(light.Angle, 0.1f, 179f) * 0.5f * (MathF.PI / 180f);
+                directionCosOuter = new Vector4(forward, MathF.Cos(halfAngleRad));
+                cosInner = MathF.Cos(halfAngleRad * 0.8f);
+
+                if (light.CastShadow && spotShadowCount < MaxSpotShadows)
+                {
+                    shadowIndex = spotShadowCount;
+                    Vector3 up = MathF.Abs(forward.Y) > 0.99f ? Vector3.UnitZ : Vector3.UnitY;
+                    Matrix4x4 view = Matrix4x4.CreateLookAt(transform.Position, transform.Position + forward, up);
+                    Matrix4x4 proj = CreatePerspectiveZeroToOne(halfAngleRad * 2f, 1.0f, 0.1f, MathF.Max(0.2f, light.Range));
+                    Matrix4x4 viewProj = view * proj;
+                    _spotShadowMatrices[spotShadowCount] = viewProj;
+                    spotShadowMatrices[spotShadowCount] = viewProj;
+                    spotShadowCount++;
+                }
+            }
+
+            lights[i] = new GpuLight
+            {
+                PositionRange = positionRange,
+                DirectionCosOuter = directionCosOuter,
+                ColorIntensity = new Vector4(light.Color * light.Intensity, light.Attenuation),
+                Type = (uint)light.Type,
+                CosInner = cosInner,
+                ShadowIndex = shadowIndex,
+                ShadowBias = light.ShadowBias
+            };
+        }
+
+        lightCount = (uint)count;
+        return spotShadowCount;
+    }
+
+    private static void PrepareEnvironment()
+    {
+        var env = Game.CurrentWorld.Environment;
+        var cpuTexture = env.BackgroundTexture;
+        if (ReferenceEquals(cpuTexture, _cachedEnvironmentTexture))
+            return;
+
+        _gpuEnvironmentTexture?.Dispose();
+        _gpuEnvironmentTexture = null;
+        _cachedEnvironmentTexture = cpuTexture;
+
+        if (cpuTexture == null)
+        {
+            Array.Clear(_environmentDiffuseSh);
+            return;
+        }
+
+        int width = cpuTexture.Width, height = cpuTexture.Height;
+        var pixels = cpuTexture.Rgba32FloatData;
+        if (width <= 0 || height <= 0 || pixels == null || pixels.Length != checked(width * height * 4))
+            throw new ArgumentException("Expected an HDR environment with RGBA float pixels.", nameof(env.BackgroundTexture));
+
+        var gpuTexture = new GpuTexture(
+            _ctx, width, height, SDL.GPUTextureFormat.R32G32B32A32Float,
+            SDL.GPUTextureUsageFlags.Sampler, filter: SDL.GPUFilter.Linear,
+            addressMode: SDL.GPUSamplerAddressMode.Repeat);
+        try
+        {
+            gpuTexture.UploadLayer(pixels, sizeof(float) * 4);
+            _gpuEnvironmentTexture = gpuTexture;
+        }
+        catch
+        {
+            gpuTexture.Dispose();
+            throw;
+        }
+
+        ComputeEnvironmentDiffuseSh(cpuTexture, pixels, _environmentDiffuseSh);
+    }
+
+    private static void ComputeEnvironmentDiffuseSh(CpuTexture texture, float[] pixels, Vector4[] destination)
+    {
+        int width = texture.Width, height = texture.Height;
+        var sums = new double[9, 3];
+        Span<double> basis = stackalloc double[9];
+
+        for (int y = 0; y < height; y++)
+        {
+            double theta = Math.PI * (y + 0.5) / height;
+            double dy = Math.Cos(theta), radius = Math.Sin(theta);
+            if (texture.FlipY) dy = -dy;
+            double weight = 2 * Math.PI / width *
+                (Math.Cos(Math.PI * y / height) - Math.Cos(Math.PI * (y + 1) / height));
+
+            for (int x = 0; x < width; x++)
+            {
+                double phi = 2 * Math.PI * ((x + 0.5) / width - 0.5);
+                double dx = radius * Math.Cos(phi), dz = radius * Math.Sin(phi);
+                basis[0] = 0.2820947918;
+                basis[1] = 0.4886025119 * dy;
+                basis[2] = 0.4886025119 * dz;
+                basis[3] = 0.4886025119 * dx;
+                basis[4] = 1.0925484306 * dx * dy;
+                basis[5] = 1.0925484306 * dy * dz;
+                basis[6] = 0.3153915653 * (3 * dz * dz - 1);
+                basis[7] = 1.0925484306 * dx * dz;
+                basis[8] = 0.5462742153 * (dx * dx - dy * dy);
+
+                int pixel = (y * width + x) * 4;
+                for (int i = 0; i < 9; i++)
+                    for (int c = 0; c < 3; c++)
+                        sums[i, c] += pixels[pixel + c] * basis[i] * weight;
+            }
+        }
+
+        for (int i = 0; i < 9; i++)
+        {
+            double convolution = i == 0 ? 1 : i < 4 ? 2.0 / 3 : 0.25;
+            destination[i] = new(
+                (float)(sums[i, 0] * convolution),
+                (float)(sums[i, 1] * convolution),
+                (float)(sums[i, 2] * convolution),
+                0f);
+        }
+    }
+
+    private static SDL.GPUColorTargetInfo ColorTarget(IntPtr texture) => new()
+    {
+        Texture = texture,
+        ClearColor = new SDL.FColor { A = 1f },
+        LoadOp = SDL.GPULoadOp.Clear,
+        StoreOp = SDL.GPUStoreOp.Store
+    };
+}

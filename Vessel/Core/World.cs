@@ -1,3 +1,5 @@
+using Environment = Vessel.Servers.Graphics.Environment;
+
 namespace Vessel.Core;
 
 public partial class World
@@ -11,6 +13,7 @@ public partial class World
     public ulong TickCount { get; internal set; } 
     
     public double ElapsedTime { get; internal set; }
-    
     public float TimeScale = 1.0f;
+
+    public Environment Environment = new ();
 }

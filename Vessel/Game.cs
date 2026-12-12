@@ -2,6 +2,7 @@ using System.Reflection;
 using SDL3;
 using Vessel.Core;
 using Vessel.Helper;
+using Vessel.Servers;
 
 namespace Vessel;
 
@@ -21,6 +22,8 @@ public static partial class Game
         set
         {
             DeinitializeWorldScripts();
+            if (_engineReady && field != value)
+                GraphicsServer.DisposeWorldResources(field);
             field = value;
             InitializeWorldScripts();
         }
@@ -41,17 +44,17 @@ public static partial class Game
                 Assembly
                     .GetEntryAssembly()!
                     .GetCustomAttributes<AssemblyMetadataAttribute>()
-                    .First(a => a.Key == "ApplicationId")
-                    .Value ?? ""
+                    .FirstOrDefault(a => a.Key == "ApplicationId")
+                    ?.Value ?? ""
                 );
 
-            if (!SDL.Init(SDL.InitFlags.Video))
-                throw new InvalidOperationException($"Couldn't initialize SDL: {SDL.GetError()}");
+            Assert.SdlCondition(
+                SDL.Init(SDL.InitFlags.Video)
+                );
 
-            _window = SDL.CreateWindow(assembly.Name ?? "", WindowWidth, WindowHeight,
-                SDL.WindowFlags.Resizable | SDL.WindowFlags.HighPixelDensity);
-            if (_window == IntPtr.Zero)
-                throw new InvalidOperationException($"Couldn't create window: {SDL.GetError()}");
+            _window = Assert.SdlPointer(
+                SDL.CreateWindow(assembly.Name ?? "", WindowWidth, WindowHeight, SDL.WindowFlags.Resizable | SDL.WindowFlags.HighPixelDensity)
+                );
 
             Initialize();
 

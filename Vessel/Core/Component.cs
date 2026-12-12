@@ -1,4 +1,6 @@
 using System.Runtime.CompilerServices;
+using Vessel.Components;
+using Vessel.Servers;
 
 namespace Vessel.Core;
 
@@ -9,7 +11,7 @@ public partial class World
     
     public ComponentPool<T> GetPool<T>() where T : struct =>
         (ComponentPool<T>)GetPool(typeof(T));
-    public IComponentPool GetPool(Type type) // TODO This function wont work if compiled in NativeAOT, not a problem for now
+    public IComponentPool GetPool(Type type) // TODO This function wont work if compiled with NativeAOT, not a problem for now
     {
         if (!_componentPools.TryGetValue(type, out var pool))
         {
@@ -67,8 +69,8 @@ public class ComponentPool<T> : IComponentPool
 
     public void AddComponent(in T component, Entity to)
     {
-        if (to == 0)
-            throw new ArgumentException("Cannot add component to an invalid entity.", nameof(to));
+        if (to == 0 || (_world != null && !_world.IsAlive(to)))
+            throw new ArgumentException("Cannot add component to an invalid or dead entity.", nameof(to));
 
         if (_sparse.TryGetValue(to, out int existingIndex))
         {
@@ -111,6 +113,9 @@ public class ComponentPool<T> : IComponentPool
     public void RemoveComponent(Entity of)
     {
         if (!_sparse.Remove(of, out int indexToRemove)) return;
+
+        if (typeof(T) == typeof(MeshComponent))
+            GraphicsServer.DisposeMeshResources(ref Unsafe.As<T, MeshComponent>(ref Dense[indexToRemove]));
 
         int lastIndex = Count - 1;
 

@@ -8,6 +8,7 @@
 
         <AssemblyName>Vessel</AssemblyName>
         <AssemblyVersion>1.0.0</AssemblyVersion>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     </PropertyGroup>
 
     <ItemGroup>
@@ -15,4 +16,19 @@
         <PackageReference Include="SDL3-CS.Linux" Version="3.4.18.1" />
     </ItemGroup>
 
+    <Target Name="CompileShaders" BeforeTargets="AssignTargetPaths" Condition="'$(DesignTimeBuild)' != 'true'">
+        <Exec Command="call &quot;$(MSBuildProjectDirectory)\Shaders\compile.bat&quot;" WorkingDirectory="$(MSBuildProjectDirectory)/Shaders" Condition="$([MSBuild]::IsOSPlatform('Windows'))" />
+        <Exec Command="bash &quot;$(MSBuildProjectDirectory)/Shaders/compile.sh&quot;" WorkingDirectory="$(MSBuildProjectDirectory)/Shaders" Condition="!$([MSBuild]::IsOSPlatform('Windows'))" />
+
+        <ItemGroup>
+            <_CompiledShader Include="Shaders/Compiled/**/*" />
+            <EmbeddedResource Remove="Shaders/Compiled/**/*" />
+            <EmbeddedResource Include="@(_CompiledShader)" LogicalName="Vessel.Shaders.%(Filename)%(Extension)" />
+        </ItemGroup>
+    </Target>
+
+    <Target Name="CleanShaders" AfterTargets="Clean">
+        <RemoveDir Directories="$(MSBuildProjectDirectory)/Resources/Shaders/Compiled" />
+    </Target>
+    
 </Project>

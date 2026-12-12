@@ -4,6 +4,7 @@ using SDL3;
 using Vessel.Components;
 using Vessel.Core;
 using Vessel.Helper;
+using Vessel.Servers;
 
 namespace Vessel;
 
@@ -13,16 +14,19 @@ public static partial class Game
     {
         _prevElapsedTime = SDL.GetTicks() / 1000.0d; // avoids physics going crazy if engine takes too long loading stuff while in the first frame
         
+        GraphicsServer.Initialize(_window);
         _engineReady = true;
+        
         InitializeWorldScripts();
         CurrentWorld.RunSystems(CallbackType.Startup);
     }
     private static void Cleanup()
     {
         DeinitializeWorldScripts();
+        
         _engineReady = false;
+        GraphicsServer.Cleanup();
     }
-    
 
     private static void Step()
     {
@@ -64,7 +68,7 @@ public static partial class Game
     }
     
     private static double _physicsDeltaTimeAccumulator = 0d;
-    public static int MaxPhysicsUpdateSubsteps = 4;
+    private const int MaxPhysicsUpdateSubsteps = 4;
     private static void UpdatePhysics(double deltaTime, out double physicsAlpha)
     {
         double physicsDeltaTime = 1d / Game.TargetPhysicsFps;
@@ -77,7 +81,7 @@ public static partial class Game
             PhysicsUpdateWorldScripts(physicsDeltaTime);
             CurrentWorld.RunSystems(CallbackType.PhysicsUpdate);
                 
-            // TODO Physics            
+            // TODO Physics
 
             _physicsDeltaTimeAccumulator -= physicsDeltaTime;
             steps++;
@@ -97,6 +101,7 @@ public static partial class Game
     static void UpdateRendering(double deltaTime, double physicsAlpha)
     {
         CurrentWorld.RunSystems(CallbackType.Draw);
+        GraphicsServer.Draw();
     }
 
     
