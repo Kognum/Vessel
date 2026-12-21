@@ -42,7 +42,11 @@ FragmentOutput main(FragmentInput input, bool isFront : SV_IsFrontFace) {
     output.normal = float4(octEncode(n), roughness, specular);
     float3 color = baseColor.rgb;
     if (hasTexture != 0u) {
-        color *= albedoTex.Sample(albedoSampler, float2(input.uv.x, 1.0 - input.uv.y)).rgb;
+        float4 texColor = albedoTex.Sample(albedoSampler, float2(input.uv.x, 1.0 - input.uv.y));
+        if (texColor.a < 0.5) {
+            discard;
+        }
+        color *= texColor.rgb;
     }
     output.albedo = float4(color, metalness);
     return output;

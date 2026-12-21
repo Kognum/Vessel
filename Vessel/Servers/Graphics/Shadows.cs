@@ -11,12 +11,12 @@ public static partial class GraphicsServer
 {
     private const int CascadeCount = 4;
     internal const int MaxSpotShadows = 8;
-    private const int DefaultShadowMapSize = 2048;
+    private const int DefaultDirectionalShadowMapSize = 2048;
     private const int DefaultSpotShadowMapSize = 1024;
     private const float DefaultCsmMaxFar = 150f;
     private const float DefaultCsmLightMargin = 30f;
 
-    private static GpuTexture _shadowMapArray = null!;
+    private static GpuTexture _directionalShadowMapArray = null!;
     private static GpuTexture _spotShadowMapArray = null!;
     private static IntPtr _shadowPipeline;
 
@@ -25,10 +25,10 @@ public static partial class GraphicsServer
     private static Vector4 _cascadeSplits;
     private static readonly Dictionary<CpuMesh, (Vector3 Min, Vector3 Max)> _meshBounds = new();
 
-    private static void InitializeShadows(int mapSize = DefaultShadowMapSize)
+    private static void InitializeShadows(int mapSize = DefaultDirectionalShadowMapSize)
     {
-        _shadowMapArray = CreateShadowMap(mapSize, CascadeCount, "CSM");
-        _spotShadowMapArray = CreateShadowMap(DefaultSpotShadowMapSize, MaxSpotShadows, "SpotShadows");
+        _directionalShadowMapArray = CreateShadowMap(mapSize, CascadeCount, "Directional");
+        _spotShadowMapArray = CreateShadowMap(DefaultSpotShadowMapSize, MaxSpotShadows, "Spot");
         _shadowPipeline = CreateShaderPipeline("shadow.vert", null, [], true);
     }
 
@@ -39,8 +39,8 @@ public static partial class GraphicsServer
             SDL.ReleaseGPUGraphicsPipeline(_ctx.Device, _shadowPipeline);
             _shadowPipeline = IntPtr.Zero;
         }
-        _shadowMapArray?.Dispose();
-        _shadowMapArray = null!;
+        _directionalShadowMapArray?.Dispose();
+        _directionalShadowMapArray = null!;
         _spotShadowMapArray?.Dispose();
         _spotShadowMapArray = null!;
         _meshBounds.Clear();
@@ -157,7 +157,7 @@ public static partial class GraphicsServer
     private static Matrix4x4 SnapToShadowTexel(Matrix4x4 viewProjection)
     {
         Vector3 origin = Vector3.Transform(Vector3.Zero, viewProjection);
-        float halfMap = _shadowMapArray.Width * 0.5f;
+        float halfMap = _directionalShadowMapArray.Width * 0.5f;
         viewProjection.M41 += (MathF.Round(origin.X * halfMap) - origin.X * halfMap) / halfMap;
         viewProjection.M42 += (MathF.Round(origin.Y * halfMap) - origin.Y * halfMap) / halfMap;
         return viewProjection;
@@ -171,17 +171,48 @@ public static partial class GraphicsServer
             if (!instance.Visible || !instance.CastShadow || instance.GpuBuffers == null)
                 continue;
 
-            PushVertex(command, new GBufferUniforms
-            {
-                ViewProj = viewProj,
-                Model = instance.WorldMatrix
-            });
             BindMesh(pass, instance.GpuBuffers);
-            SDL.DrawGPUIndexedPrimitives(pass, (uint)instance.GpuBuffers.IndexCount, 1, 0, 0, 0);
+
+            if (instance.Mesh.Groups.Count == 0)
+            {
+                var material = instance.Materials.Length > 0 ? instance.Materials[0] : _defaultMaterial;
+                DrawShadowSubmesh(pass, command, viewProj, instance.WorldMatrix, in material, instance.GpuBuffers.IndexCount, 0);
+            }
+            else
+            {
+                foreach (var group in instance.Mesh.Groups)
+                {
+                    var material = (uint)group.MaterialIndex < (uint)instance.Materials.Length
+                        ? instance.Materials[group.MaterialIndex]
+                        : _defaultMaterial;
+                    DrawShadowSubmesh(pass, command, viewProj, instance.WorldMatrix, in material, group.IndexCount, group.StartIndex);
+                }
+            }
         }
     }
 
-    private static void ExecuteShadows(IntPtr command, in CameraComponent camera, bool castShadow, Vector3 lightDirToSource)
+    private static void DrawShadowSubmesh(
+        IntPtr pass,
+        IntPtr command,
+        Matrix4x4 viewProj,
+        Matrix4x4 worldMatrix,
+        in MaterialData material,
+        int indexCount,
+        int startIndex)
+    {
+        var uniforms = new GBufferUniforms
+        {
+            ViewProj = viewProj,
+            Model = worldMatrix,
+            HasTexture = material.GpuDiffuseTexture != null ? 1u : 0u
+        };
+        PushVertex(command, uniforms);
+        PushFragment(command, uniforms);
+        SDL.BindGPUFragmentSamplers(pass, 0, [(material.GpuDiffuseTexture ?? _white).Binding], 1);
+        SDL.DrawGPUIndexedPrimitives(pass, (uint)indexCount, 1, (uint)startIndex, 0, 0);
+    }
+
+    private static void ExecuteDirectionalShadows(IntPtr command, in CameraComponent camera, bool castShadow, Vector3 lightDirToSource)
     {
         if (castShadow)
             UpdateCascades(in camera, lightDirToSource);
@@ -192,7 +223,7 @@ public static partial class GraphicsServer
         {
             var depth = new SDL.GPUDepthStencilTargetInfo
             {
-                Texture = _shadowMapArray.Handle,
+                Texture = _directionalShadowMapArray.Handle,
                 Layer = (byte)c,
                 ClearDepth = 1f,
                 LoadOp = SDL.GPULoadOp.Clear,

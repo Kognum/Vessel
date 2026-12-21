@@ -27,10 +27,9 @@ public static partial class GraphicsServer
     
     # region Scene Graph
     
-    private static ref CameraComponent GetCurrentCamera(out TransformComponent? transform, ref CameraComponent fallback)
+    private static ref CameraComponent GetCurrentCamera(out Entity cameraEntity, ref CameraComponent fallback)
     {
-        var world = Game.CurrentWorld;
-        var pool = world.GetPool<CameraComponent>();
+        var pool = Game.CurrentWorld.GetPool<CameraComponent>();
         if (pool.Count > 0)
         {
             int selected = 0;
@@ -43,14 +42,11 @@ public static partial class GraphicsServer
                 }
             }
 
-            Entity entity = pool.DenseToEntity[selected];
-            transform = world.HasComponent<TransformComponent>(entity)
-                ? world.GetComponent<TransformComponent>(entity)
-                : null;
+            cameraEntity = pool.DenseToEntity[selected];
             return ref pool.Dense[selected];
         }
 
-        transform = null;
+        cameraEntity = 0;
         return ref fallback;
     }
     
@@ -106,22 +102,40 @@ public static partial class GraphicsServer
 
     private static void UpdateWorldMatrices()
     {
+        _worldMatrixCache.Clear();
+        _worldMatrixVisiting.Clear();
+
         var world = Game.CurrentWorld;
         var meshPool = world.GetPool<MeshComponent>();
         if (meshPool.Count == 0)
             return;
 
-        _worldMatrixCache.Clear();
-        _worldMatrixVisiting.Clear();
-
         for (int i = 0; i < meshPool.Count; i++)
         {
             Entity entity = meshPool.DenseToEntity[i];
-            if (!world.HasComponent<TransformComponent>(entity))
-                continue;
-
             meshPool.Dense[i].WorldMatrix = ComputeEntityWorldMatrix(world, entity);
         }
+    }
+
+    private static Matrix4x4 BuildLocalMatrix(in TransformComponent t) =>
+        Matrix4x4.CreateScale(t.Scale)
+        * Matrix4x4.CreateFromYawPitchRoll(t.RotationRadians.Y, t.RotationRadians.X, t.RotationRadians.Z)
+        * Matrix4x4.CreateTranslation(t.Position);
+
+    private static void ExtractWorldPose(in Matrix4x4 worldMatrix, out Vector3 position, out Vector3 forward, out Vector3 up)
+    {
+        position = worldMatrix.Translation;
+        if (Matrix4x4.Decompose(worldMatrix, out _, out Quaternion rotation, out _))
+        {
+            forward = Vector3.Transform(Vector3.UnitZ, rotation); // +Z forward
+            up = Vector3.Transform(Vector3.UnitY, rotation);      // +Y up
+            return;
+        }
+
+        Vector3 rawForward = Vector3.TransformNormal(Vector3.UnitZ, worldMatrix);
+        Vector3 rawUp = Vector3.TransformNormal(Vector3.UnitY, worldMatrix);
+        forward = rawForward.LengthSquared() > 1e-8f ? Vector3.Normalize(rawForward) : Vector3.UnitZ;
+        up = rawUp.LengthSquared() > 1e-8f ? Vector3.Normalize(rawUp) : Vector3.UnitY;
     }
 
     private static Matrix4x4 ComputeEntityWorldMatrix(World world, Entity entity)
@@ -133,9 +147,7 @@ public static partial class GraphicsServer
         if (world.HasComponent<TransformComponent>(entity))
         {
             ref readonly var t = ref world.GetComponent<TransformComponent>(entity);
-            local = Matrix4x4.CreateScale(t.Scale)
-                * Matrix4x4.CreateFromYawPitchRoll(t.RotationRadians.Y, t.RotationRadians.X, t.RotationRadians.Z)
-                * Matrix4x4.CreateTranslation(t.Position);
+            local = BuildLocalMatrix(in t);
         }
 
         Matrix4x4 result = local;
@@ -155,20 +167,18 @@ public static partial class GraphicsServer
     
     public static void UpdateCameraMatrices(ref CameraComponent camera, TransformComponent? transform)
     {
-        var _transform = transform ?? new TransformComponent();
-        
-        var rotation = Quaternion.CreateFromYawPitchRoll(
-            _transform.RotationRadians.Y,
-            _transform.RotationRadians.X,
-            _transform.RotationRadians.Z
-        );
+        var t = transform ?? new TransformComponent();
+        Matrix4x4 worldMatrix = BuildLocalMatrix(in t);
+        UpdateCameraMatrices(ref camera, in worldMatrix);
+    }
 
-        Vector3 forward = Vector3.Transform(Vector3.UnitZ, rotation); // +Z forward
-        Vector3 up      = Vector3.Transform(Vector3.UnitY, rotation); // +Y up
+    public static void UpdateCameraMatrices(ref CameraComponent camera, in Matrix4x4 worldMatrix)
+    {
+        ExtractWorldPose(in worldMatrix, out Vector3 position, out Vector3 forward, out Vector3 up);
 
         camera.ViewMatrix = Matrix4x4.CreateLookAt(
-            _transform.Position,
-            _transform.Position + forward,
+            position,
+            position + forward,
             up
         );
         

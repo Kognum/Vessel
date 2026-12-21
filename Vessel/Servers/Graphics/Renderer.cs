@@ -33,6 +33,15 @@ internal struct SpotShadowMatrixArray
 }
 
 [StructLayout(LayoutKind.Sequential)]
+public struct GBufferUniforms
+{
+    public Matrix4x4 ViewProj, Model, NormalMat;
+    public Vector4 BaseColor;
+    public uint HasTexture;
+    public float Roughness, Metalness, Specular;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct CompositeUniforms
 {
     public Matrix4x4 ProjInv, CamWorld, Cascade0, Cascade1, Cascade2, Cascade3;
@@ -82,7 +91,7 @@ public static partial class GraphicsServer
             [SDL.GPUTextureFormat.R16G16B16A16Float, SDL.GPUTextureFormat.R8G8B8A8Unorm],
             true);
         _compositePipeline = CreateShaderPipeline(
-            "lighting_composite.vert", "lighting_composite.frag",
+            "composite.vert", "composite.frag",
             [swapchainFormat],
             false, mesh: false);
 
@@ -208,9 +217,12 @@ public static partial class GraphicsServer
         ResizeRenderTargets((int)width, (int)height);
 
         var fallbackCamera = new CameraComponent();
-        ref var camera = ref GetCurrentCamera(out var cameraTransform, ref fallbackCamera);
+        ref var camera = ref GetCurrentCamera(out Entity cameraEntity, ref fallbackCamera);
         camera.Aspect = (float)width / height;
-        UpdateCameraMatrices(ref camera, cameraTransform);
+        Matrix4x4 cameraWorld = cameraEntity != 0
+            ? ComputeEntityWorldMatrix(Game.CurrentWorld, cameraEntity)
+            : Matrix4x4.Identity;
+        UpdateCameraMatrices(ref camera, in cameraWorld);
 
         var compositeUniforms = new CompositeUniforms();
         int spotShadowCount = PopulateLights(
@@ -223,7 +235,7 @@ public static partial class GraphicsServer
         compositeUniforms.LightCount = lightCount;
         compositeUniforms.CsmEnabled = csmEnabled ? 1u : 0u;
 
-        ExecuteShadows(command, in camera, csmEnabled, csmLightDir);
+        ExecuteDirectionalShadows(command, in camera, csmEnabled, csmLightDir);
         ExecuteSpotShadows(command, spotShadowCount);
         DrawGBuffer(command, in camera);
         DrawComposite(command, swapchain, in camera, ref compositeUniforms);
@@ -354,7 +366,7 @@ public static partial class GraphicsServer
             _depth!.Binding,
             _normal!.Binding,
             _albedo!.Binding,
-            _shadowMapArray.Binding,
+            _directionalShadowMapArray.Binding,
             (_gpuEnvironmentTexture ?? _white).Binding,
             _spotShadowMapArray.Binding
         };
@@ -370,7 +382,8 @@ public static partial class GraphicsServer
         out bool csmEnabled,
         out Vector3 csmLightDir)
     {
-        var pool = Game.CurrentWorld.GetPool<LightComponent>();
+        var world = Game.CurrentWorld;
+        var pool = world.GetPool<LightComponent>();
         int count = Math.Min(pool.Count, MaxLights);
         int spotShadowCount = 0;
         bool hasCsmLight = false;
@@ -381,18 +394,10 @@ public static partial class GraphicsServer
         {
             ref readonly var light = ref pool.Dense[i];
             Entity entity = pool.DenseToEntity[i];
-            var transform = Game.CurrentWorld.HasComponent<TransformComponent>(entity)
-                ? Game.CurrentWorld.GetComponent<TransformComponent>(entity)
-                : new TransformComponent();
+            Matrix4x4 worldMatrix = ComputeEntityWorldMatrix(world, entity);
+            ExtractWorldPose(in worldMatrix, out Vector3 worldPos, out Vector3 forward, out _);
 
-            var rotation = Quaternion.CreateFromYawPitchRoll(
-                transform.RotationRadians.Y,
-                transform.RotationRadians.X,
-                transform.RotationRadians.Z
-            );
-            Vector3 forward = Vector3.Normalize(Vector3.Transform(Vector3.UnitZ, rotation));
-
-            Vector4 positionRange = new(transform.Position, light.Range);
+            Vector4 positionRange = new(worldPos, light.Range);
             Vector4 directionCosOuter = Vector4.Zero;
             float cosInner = 0f;
             int shadowIndex = -1;
@@ -420,7 +425,7 @@ public static partial class GraphicsServer
                 {
                     shadowIndex = spotShadowCount;
                     Vector3 up = MathF.Abs(forward.Y) > 0.99f ? Vector3.UnitZ : Vector3.UnitY;
-                    Matrix4x4 view = Matrix4x4.CreateLookAt(transform.Position, transform.Position + forward, up);
+                    Matrix4x4 view = Matrix4x4.CreateLookAt(worldPos, worldPos + forward, up);
                     Matrix4x4 proj = CreatePerspectiveZeroToOne(halfAngleRad * 2f, 1.0f, 0.1f, MathF.Max(0.2f, light.Range));
                     Matrix4x4 viewProj = view * proj;
                     _spotShadowMatrices[spotShadowCount] = viewProj;

@@ -10,7 +10,7 @@ public enum Projection
 
 public struct CameraComponent
 {
-    public bool IsActive = false;
+    public bool IsActive = true;
     
     public Projection Projection = Projection.Perspective;
     

@@ -29,11 +29,7 @@ public struct Environment
     public Tonemapping Tonemapping = Tonemapping.Reinhard;
     public float TonemappingExposure = 1.0f;
     
-    // TODO fog, dof, bloom, gi, cc, aa
-
-    // public float AdjustmentsBrightness = 1.0f;
-    // public float AdjustmentsContrast = 1.0f;
-    // public float AdjustmentsSaturation = 1.0f;
+    // TODO fog, dof, bloom, gi, cc, aa, sss
     
     public Environment() { }
 }

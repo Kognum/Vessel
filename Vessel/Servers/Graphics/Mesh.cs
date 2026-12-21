@@ -87,13 +87,3 @@ public class GpuBuffer<T> : IDisposable where T : unmanaged
         }
     }
 }
-
-// TODO move this elsewhere
-[StructLayout(LayoutKind.Sequential)]
-public struct GBufferUniforms
-{
-    public Matrix4x4 ViewProj, Model, NormalMat;
-    public Vector4 BaseColor;
-    public uint HasTexture;
-    public float Roughness, Metalness, Specular;
-}

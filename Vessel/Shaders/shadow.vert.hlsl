@@ -10,6 +10,20 @@ cbuffer GBufferUniforms : register(b0, space1) {
     float specular;
 };
 
-float4 main(float3 position : TEXCOORD0) : SV_Position {
-    return mul(viewProj, mul(model, float4(position, 1.0)));
+struct VertexInput {
+    float3 position : TEXCOORD0;
+    float3 normal : TEXCOORD1;
+    float2 uv : TEXCOORD2;
+};
+
+struct VertexOutput {
+    float4 position : SV_Position;
+    float2 uv : TEXCOORD0;
+};
+
+VertexOutput main(VertexInput input) {
+    VertexOutput output;
+    output.position = mul(viewProj, mul(model, float4(input.position, 1.0)));
+    output.uv = input.uv;
+    return output;
 }

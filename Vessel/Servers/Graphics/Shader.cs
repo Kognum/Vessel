@@ -53,10 +53,9 @@ public static partial class GraphicsServer
         IntPtr fragmentShader = IntPtr.Zero;
         try
         {
-            bool isShadowPass = fragment == null;
-            uint samplerCount = isShadowPass ? 0u : mesh ? 1u : 6u;
-            uint uniformCount = isShadowPass ? 0u : 1u;
-            fragmentShader = LoadShader(fragment ?? "shadow.frag", SDL.GPUShaderStage.Fragment, samplerCount, uniformCount); // shadow.frag is a placeholder
+            uint samplerCount = mesh ? 1u : 6u;
+            uint uniformCount = 1u;
+            fragmentShader = LoadShader(fragment ?? "shadow.frag", SDL.GPUShaderStage.Fragment, samplerCount, uniformCount);
 
             var vertexBuffer = new SDL.GPUVertexBufferDescription
             {
@@ -104,7 +103,7 @@ public static partial class GraphicsServer
                         VertexBufferDescriptions = mesh ? (IntPtr)(&vertexBuffer) : IntPtr.Zero,
                         NumVertexBuffers = mesh ? 1u : 0u,
                         VertexAttributes = mesh ? (IntPtr)attributes : IntPtr.Zero,
-                        NumVertexAttributes = mesh ? (fragment == null ? 1u : 3u) : 0u
+                        NumVertexAttributes = mesh ? 3u : 0u
                     },
                     PrimitiveType = SDL.GPUPrimitiveType.TriangleList,
                     RasterizerState = new()
