@@ -7,14 +7,20 @@ public static partial class Game
     private static void InitializeWorldScripts()
     {
         if (!_engineReady) return;
+        
         CurrentWorld.Query<ScriptComponent>().ForEach((e, ref c) =>
         {
             c.OnSceneEnter?.Invoke();
         });
+        
+        CurrentWorld.IsReady = true;
     }
     private static void DeinitializeWorldScripts()
     {
         if (!_engineReady) return;
+        
+        CurrentWorld.IsReady = false;
+        
         CurrentWorld.Query<ScriptComponent>().ForEach((e, ref c) =>
         {
             c.OnSceneExit?.Invoke();

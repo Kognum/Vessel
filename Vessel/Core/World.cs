@@ -5,6 +5,7 @@ namespace Vessel.Core;
 public partial class World
 {
     public bool IsPaused = false;
+    public bool IsReady { get; internal set; } = false;
     
     public double DeltaTime  { get; internal set; } 
     public double TargetDeltaTime  { get; internal set; } 

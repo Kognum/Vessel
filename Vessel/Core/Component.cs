@@ -69,12 +69,23 @@ public class ComponentPool<T> : IComponentPool
 
     public void AddComponent(in T component, Entity to)
     {
-        if (to == 0 || (_world != null && !_world.IsAlive(to)))
+        if (_world is null) return;
+        
+        if (to == 0 || !_world.IsAlive(to))
             throw new ArgumentException("Cannot add component to an invalid or dead entity.", nameof(to));
 
         if (_sparse.TryGetValue(to, out int existingIndex))
         {
+            if (Dense[existingIndex] is ScriptComponent oldScript)
+                if (_world.IsReady)
+                    oldScript.OnSceneExit?.Invoke();
+
             Dense[existingIndex] = component;
+            
+            if (Dense[existingIndex] is ScriptComponent newScript)
+                if (_world.IsReady)
+                    newScript.OnSceneEnter?.Invoke();
+            
             return;
         }
 
@@ -86,6 +97,9 @@ public class ComponentPool<T> : IComponentPool
         Dense[denseIndex] = component;
         Count++;
         _world?.TrackComponentAdded(to, this);
+
+        if (_world is { IsReady: true } && Dense[denseIndex] is ScriptComponent addedScript)
+            addedScript.OnSceneEnter?.Invoke();
     }
     public void AddBoxed(Entity to, object component) => AddComponent((T)component, to);
 
@@ -112,10 +126,14 @@ public class ComponentPool<T> : IComponentPool
 
     public void RemoveComponent(Entity of)
     {
+        if (_world is null) return;
         if (!_sparse.Remove(of, out int indexToRemove)) return;
 
-        if (typeof(T) == typeof(MeshComponent))
-            GraphicsServer.DisposeMeshResources(ref Unsafe.As<T, MeshComponent>(ref Dense[indexToRemove]));
+        if (Dense[indexToRemove] is MeshComponent mesh)
+            GraphicsServer.DisposeMeshResources(ref mesh);
+        else if (Dense[indexToRemove] is ScriptComponent removedScript)
+            if (_world.IsReady)
+                removedScript.OnSceneExit?.Invoke();
 
         int lastIndex = Count - 1;
 

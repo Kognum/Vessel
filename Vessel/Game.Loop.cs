@@ -17,8 +17,8 @@ public static partial class Game
         GraphicsServer.Initialize(_window);
         _engineReady = true;
         
-        InitializeWorldScripts();
         CurrentWorld.RunSystems(CallbackType.Startup);
+        InitializeWorldScripts();
     }
     private static void Cleanup()
     {
