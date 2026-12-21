@@ -25,9 +25,9 @@ public static partial class GraphicsServer
     private static Vector4 _cascadeSplits;
     private static readonly Dictionary<CpuMesh, (Vector3 Min, Vector3 Max)> _meshBounds = new();
 
-    private static void InitializeShadows(int mapSize = DefaultDirectionalShadowMapSize)
+    private static void InitializeShadows(int directionalMapSize = DefaultDirectionalShadowMapSize)
     {
-        _directionalShadowMapArray = CreateShadowMap(mapSize, CascadeCount, "Directional");
+        _directionalShadowMapArray = CreateShadowMap(directionalMapSize, CascadeCount, "Directional");
         _spotShadowMapArray = CreateShadowMap(DefaultSpotShadowMapSize, MaxSpotShadows, "Spot");
         _shadowPipeline = CreateShaderPipeline("shadow.vert", null, [], true);
     }
@@ -150,11 +150,11 @@ public static partial class GraphicsServer
             var (casterNear, casterFar) = CalculateCasterDepth(lightView);
             Matrix4x4 lightProj = CreateOrthographicOffCenterZeroToOne(
                 -radius, radius, -radius, radius, casterNear, casterFar);
-            _cascadeViewProj[c] = SnapToShadowTexel(lightView * lightProj);
+            _cascadeViewProj[c] = SnapToDirectionalShadowTexel(lightView * lightProj);
         }
     }
 
-    private static Matrix4x4 SnapToShadowTexel(Matrix4x4 viewProjection)
+    private static Matrix4x4 SnapToDirectionalShadowTexel(Matrix4x4 viewProjection)
     {
         Vector3 origin = Vector3.Transform(Vector3.Zero, viewProjection);
         float halfMap = _directionalShadowMapArray.Width * 0.5f;

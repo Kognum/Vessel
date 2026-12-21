@@ -60,8 +60,8 @@ Texture2D<float4> texNormal : register(t1, space2);
 SamplerState texNormalSampler : register(s1, space2);
 Texture2D<float4> texAlbedo : register(t2, space2);
 SamplerState texAlbedoSampler : register(s2, space2);
-Texture2DArray<float> shadowMapArray : register(t3, space2);
-SamplerState shadowSampler : register(s3, space2);
+Texture2DArray<float> directionalShadowMapArray : register(t3, space2);
+SamplerState directionalShadowSampler : register(s3, space2);
 
 Texture2D<float4> environmentMap : register(t4, space2);
 SamplerState environmentSampler : register(s4, space2);
@@ -80,7 +80,7 @@ float3 reconstruct_view_pos(float2 uv, float depth) {
     return clip.xyz / clip.w;
 }
 
-float4x4 shadowMatrix(int c) {
+float4x4 directionalShadowMatrix(int c) {
     switch (c) {
         case 0: { return csmLightViewProj0; }
         case 1: { return csmLightViewProj1; }
@@ -89,10 +89,10 @@ float4x4 shadowMatrix(int c) {
     }
 }
 
-float filterShadow(int c, float3 worldPos, float3 normal, float NdotL) {
-    float4x4 m = shadowMatrix(c);
+float filterDirectionalShadow(int c, float3 worldPos, float3 normal, float NdotL) {
+    float4x4 m = directionalShadowMatrix(c);
     uint width, height, layers;
-    shadowMapArray.GetDimensions(width, height, layers);
+    directionalShadowMapArray.GetDimensions(width, height, layers);
     float2 dims = float2(width, height);
     // HLSL indexes matrix rows, including for column-major storage.
     // Orthographic matrix row norms give world units per shadow texel.
@@ -121,7 +121,7 @@ float filterShadow(int c, float3 worldPos, float3 normal, float NdotL) {
         for (int x = -2; x <= 2; x++) {
             float w = float((3 - abs(x)) * (3 - abs(y)));
             int2 samplePx = clamp(int2(uv * dims) + int2(x, y), int2(0, 0), int2(dims) - int2(1, 1));
-            float d = shadowMapArray.SampleLevel(shadowSampler,
+            float d = directionalShadowMapArray.SampleLevel(directionalShadowSampler,
                 float3((float2(samplePx) + 0.5) / dims, float(c)), 0.0);
             float receiverDepth = p.z + dot(gradient, (float2(samplePx) + float2(0.5, 0.5)) / dims - uv);
             sum += w * (receiverDepth - bias <= d ? 1.0 : 0.0);
@@ -131,18 +131,18 @@ float filterShadow(int c, float3 worldPos, float3 normal, float NdotL) {
     return sum / total;
 }
 
-float sampleShadowCascade(float3 worldPos, float3 worldNormal, float viewDepth, float NdotL) {
+float sampleDirectionalShadowCascade(float3 worldPos, float3 worldNormal, float viewDepth, float NdotL) {
     if (csmEnabled == 0u) { return 1.0; }
     int c = 0;
     if (viewDepth > csmSplits.x) { c = 1; }
     if (viewDepth > csmSplits.y) { c = 2; }
     if (viewDepth > csmSplits.z) { c = 3; }
-    float visibility = filterShadow(c, worldPos, worldNormal, NdotL);
+    float visibility = filterDirectionalShadow(c, worldPos, worldNormal, NdotL);
     if (c < 3) {
         float nearDepth = (c > 0 ? csmSplits[c - 1] : 0.0);
         float farDepth = csmSplits[uint(c)];
         float blend = smoothstep(lerp(nearDepth, farDepth, 0.9), farDepth, viewDepth);
-        if (blend > 0.0) { return lerp(visibility, filterShadow(c + 1, worldPos, worldNormal, NdotL), blend); }
+        if (blend > 0.0) { return lerp(visibility, filterDirectionalShadow(c + 1, worldPos, worldNormal, NdotL), blend); }
     }
     return visibility;
 }
@@ -316,7 +316,7 @@ float3 shadePixel(float2 uv) {
             float3 L = normalize(light.directionCosOuter.xyz);
             float NdotL = max(0.0, dot(N, L));
             float shadow = (light.shadowIndex >= 0 && NdotL > 0.0)
-                ? sampleShadowCascade(worldPos, N, -viewPos.z, NdotL)
+                ? sampleDirectionalShadowCascade(worldPos, N, -viewPos.z, NdotL)
                 : 1.0;
             directLight += evaluateBrdf(albedo, roughness, metalness, specular, N, V, L, light.colorIntensity.rgb * shadow);
         } else {
