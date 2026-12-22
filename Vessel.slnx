@@ -1,4 +1,3 @@
 <Solution>
-  <Project Path="SampleGame/SampleGame.csproj" />
   <Project Path="Vessel/Vessel.csproj" />
 </Solution>
