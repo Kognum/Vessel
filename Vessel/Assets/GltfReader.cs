@@ -12,12 +12,24 @@ public static class GltfReader
 {
     private readonly record struct BufferView(int Buffer, int ByteOffset, int ByteLength, int ByteStride);
 
-    public static Entity Load(
+    public static World Load(
+        string fullPath,
+        TransformComponent? rootTransform = null,
+        MaterialData? overrideMaterial = null,
+        float lightIntensityScale = 1f / 683f)
+    {
+        var world = new World();
+        LoadInto(world, fullPath, rootTransform: rootTransform, overrideMaterial: overrideMaterial, lightIntensityScale: lightIntensityScale);
+        return world;
+    }
+
+    public static Entity LoadInto(
         World world,
         string fullPath,
         Entity? asChildOf = null,
         TransformComponent? rootTransform = null,
-        MaterialData? overrideMaterial = null)
+        MaterialData? overrideMaterial = null,
+        float lightIntensityScale = 1f / 683f)
     {
         string baseDir = Path.GetDirectoryName(fullPath) ?? "";
         var (jsonBytes, glbBinChunk) = ReadContainer(fullPath);
@@ -35,6 +47,7 @@ public static class GltfReader
 
         var decodedImages = new Dictionary<int, CpuTexture>();
         var materials = ReadMaterials(root, overrideMaterial, textures, images, bufferViews, buffers, baseDir, decodedImages);
+        var lights = ReadLights(root, lightIntensityScale);
 
         string rootName = Path.GetFileNameWithoutExtension(fullPath);
         Entity rootEntity = world.AddEntity(rootName, asChildOf: asChildOf);
@@ -50,7 +63,7 @@ public static class GltfReader
                 if (current == sceneIdx && scene.TryGetProperty("nodes", out var rootNodes))
                 {
                     foreach (var rn in rootNodes.EnumerateArray())
-                        BuildNodeEntity(world, rn.GetInt32(), rootEntity, nodes, meshes, accessors, bufferViews, buffers, materials, overrideMaterial);
+                        BuildNodeEntity(world, rn.GetInt32(), rootEntity, nodes, meshes, accessors, bufferViews, buffers, materials, lights, overrideMaterial);
                 }
 
                 current++;
@@ -70,6 +83,7 @@ public static class GltfReader
         List<BufferView> bufferViews,
         List<byte[]> buffers,
         Dictionary<int, MaterialData> materialMap,
+        List<LightComponent> lights,
         MaterialData? overrideMaterial)
     {
         if (nodeIdx < 0 || nodeIdx >= nodes.Count)
@@ -80,21 +94,100 @@ public static class GltfReader
             ? (nameProp.GetString() ?? $"Node_{nodeIdx}")
             : $"Node_{nodeIdx}";
 
-        Entity entity = world.AddEntity(nodeName, asChildOf: parentEntity);
-        world.AddComponent(entity, ReadLocalTransform(node));
+        bool hasMesh = node.TryGetProperty("mesh", out var meshProp);
+        bool hasChildren = node.TryGetProperty("children", out var childrenProp);
+        bool hasLight = TryGetNodeLightIndex(node, out int lightIdx) && lightIdx >= 0 && lightIdx < lights.Count;
 
-        if (node.TryGetProperty("mesh", out var meshProp))
+        Entity entity = world.AddEntity(nodeName, asChildOf: parentEntity);
+        bool flipLightForward = hasLight && lights[lightIdx].Type != LightType.Point && !hasMesh && !hasChildren;
+        world.AddComponent(entity, ReadLocalTransform(node, flipForward: flipLightForward));
+
+        if (hasMesh)
         {
             var meshComponent = ReadMeshComponent(meshProp.GetInt32(), meshes, accessors, bufferViews, buffers, materialMap, overrideMaterial);
             if (meshComponent.HasValue)
                 world.AddComponent(entity, meshComponent.Value);
         }
 
-        if (node.TryGetProperty("children", out var childrenProp))
+        if (hasLight)
+        {
+            var light = lights[lightIdx];
+            if (light.Type != LightType.Point && (hasMesh || hasChildren))
+            {
+                Entity lightEntity = world.AddEntity($"{nodeName}_Light", asChildOf: entity);
+                world.AddComponent(lightEntity, new TransformComponent { RotationDegrees = new Vector3(0f, 180f, 0f) });
+                world.AddComponent(lightEntity, light);
+            }
+            else
+            {
+                world.AddComponent(entity, light);
+            }
+        }
+
+        if (hasChildren)
         {
             foreach (var child in childrenProp.EnumerateArray())
-                BuildNodeEntity(world, child.GetInt32(), entity, nodes, meshes, accessors, bufferViews, buffers, materialMap, overrideMaterial);
+                BuildNodeEntity(world, child.GetInt32(), entity, nodes, meshes, accessors, bufferViews, buffers, materialMap, lights, overrideMaterial);
         }
+    }
+
+    private static List<LightComponent> ReadLights(JsonElement root, float intensityScale)
+    {
+        var lights = new List<LightComponent>();
+        if (!root.TryGetProperty("extensions", out var extensions) ||
+            !extensions.TryGetProperty("KHR_lights_punctual", out var punctual) ||
+            !punctual.TryGetProperty("lights", out var lightsElem))
+            return lights;
+
+        foreach (var lightJson in lightsElem.EnumerateArray())
+        {
+            string typeStr = lightJson.TryGetProperty("type", out var tp) ? (tp.GetString() ?? "point") : "point";
+            LightType type = typeStr switch
+            {
+                "directional" => LightType.Directional,
+                "spot" => LightType.Spot,
+                _ => LightType.Point
+            };
+
+            var light = new LightComponent
+            {
+                Type = type,
+                Color = lightJson.TryGetProperty("color", out var cp) ? ReadVec3(cp) : Vector3.One,
+                Intensity = (lightJson.TryGetProperty("intensity", out var ip) ? ip.GetSingle() : 1.0f) * intensityScale,
+                CastShadow = type != LightType.Point
+            };
+
+            if (lightJson.TryGetProperty("range", out var rp))
+                light.Range = rp.GetSingle();
+
+            if (type == LightType.Spot)
+            {
+                float outerConeRadians = MathF.PI * 0.25f; // glTF default: pi/4 half-angle
+                if (lightJson.TryGetProperty("spot", out var spotElem) &&
+                    spotElem.TryGetProperty("outerConeAngle", out var oca))
+                    outerConeRadians = oca.GetSingle();
+
+                light.Angle = outerConeRadians * 2f * (180f / MathF.PI);
+            }
+
+            lights.Add(light);
+        }
+
+        return lights;
+    }
+
+    private static bool TryGetNodeLightIndex(JsonElement node, out int lightIdx)
+    {
+        if (node.TryGetProperty("extensions", out var extensions) &&
+            extensions.TryGetProperty("KHR_lights_punctual", out var punctual) &&
+            punctual.TryGetProperty("light", out var lp))
+        {
+            lightIdx = lp.GetInt32();
+            return true;
+        }
+
+        lightIdx = -1;
+        return false;
     }
 
     private static MeshComponent? ReadMeshComponent(
@@ -507,7 +600,7 @@ public static class GltfReader
         return res;
     }
 
-    private static TransformComponent ReadLocalTransform(JsonElement node)
+    private static TransformComponent ReadLocalTransform(JsonElement node, bool flipForward = false)
     {
         Vector3 position = Vector3.Zero;
         Quaternion rotation = Quaternion.Identity;
@@ -539,6 +632,9 @@ public static class GltfReader
             if (node.TryGetProperty("scale", out var sp))
                 scale = ReadVec3(sp);
         }
+
+        if (flipForward)
+            rotation = rotation * Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI);
 
         return new TransformComponent
         {
