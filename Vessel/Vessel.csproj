@@ -12,8 +12,9 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <PackageReference Include="SDL3-CS" Version="3.4.18.1" />
-        <PackageReference Include="SDL3-CS.Linux" Version="3.4.18.1" />
+        <PackageReference Include="SDL3-CS" Version="3.4.20" />
+        <PackageReference Include="SDL3-CS.Linux" Version="3.4.20" />
+        <PackageReference Include="SixLabors.ImageSharp" Version="4.1.4" />
     </ItemGroup>
 
     <Target Name="CompileShaders" BeforeTargets="AssignTargetPaths" Condition="'$(DesignTimeBuild)' != 'true'">
