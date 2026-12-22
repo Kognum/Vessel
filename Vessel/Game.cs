@@ -22,8 +22,7 @@ public static partial class Game
         set
         {
             DeinitializeWorldScripts();
-            if (_engineReady && field != value)
-                GraphicsServer.DisposeWorldResources(field);
+            if (_engineReady && field != value) GraphicsServer.DisposeWorldResources(field);
             field = value;
             InitializeWorldScripts();
         }

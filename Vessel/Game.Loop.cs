@@ -1,7 +1,6 @@
 // Frame-pacing code from: https://gafferongames.com/post/fix_your_timestep/
 
 using SDL3;
-using Vessel.Components;
 using Vessel.Core;
 using Vessel.Helper;
 using Vessel.Servers;
@@ -14,6 +13,7 @@ public static partial class Game
     {
         _prevElapsedTime = SDL.GetTicks() / 1000.0d; // avoids physics going crazy if engine takes too long loading stuff while in the first frame
         
+        Input.Initialize(_window);
         GraphicsServer.Initialize(_window);
         _engineReady = true;
         
@@ -26,6 +26,7 @@ public static partial class Game
         
         _engineReady = false;
         GraphicsServer.Cleanup();
+        Input.Cleanup();
     }
 
     private static void Step()
