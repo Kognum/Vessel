@@ -12,7 +12,7 @@ public static unsafe partial class Inspector
         DrawStatusBar(io);
         
         DrawInspector(io);
-        DrawLogs(io);
+        DrawLogger(io);
         DrawMonitor(io);
     }
 }

@@ -12,14 +12,26 @@ namespace Vessel.Helper;
 
 public static unsafe partial class Inspector
 {
+    public static Dictionary<string, Action> CustomActions = new ();
+    public static List<String> CustomInfo = new ();
+    
     private static void DrawMenuBar(ImGuiIOPtr io)
     {
         if (ImGui.BeginMainMenuBar())
         {
             if (ImGui.MenuItem("OPEN SCENE")) RequestSceneLoad();
             if (ImGui.MenuItem("INSPECTOR")) _showInspector = !_showInspector;
-            if (ImGui.MenuItem("LOGS")) _showLogs = !_showLogs;
+            if (ImGui.MenuItem("LOGGER")) _showLogger = !_showLogger;
             if (ImGui.MenuItem("MONITOR")) _showMonitor = !_showMonitor;
+
+            if (CustomActions.Count > 0)
+            {
+                ImGui.Separator();
+                
+                foreach (var action in CustomActions)
+                    if (ImGui.MenuItem(action.Key)) action.Value.Invoke();
+            }
+            
             ImGui.EndMainMenuBar();
         }
     }
@@ -58,7 +70,7 @@ public static unsafe partial class Inspector
         var drawPipe = () =>
         {
             ImGui.SameLine();
-            ImGui.TextDisabled(" | ");
+            ImGui.Text(" | ");
             ImGui.SameLine();
         };
             
@@ -78,6 +90,13 @@ public static unsafe partial class Inspector
                 ImGui.Text($"POS: {Game.CurrentWorld.GetComponent<TransformComponent>(camEntity).Position}");
             else
                 ImGui.Text("POS: (ORIGIN)");
+
+            if (CustomInfo.Count > 0)
+                foreach (var info in CustomInfo)
+                {
+                    drawPipe();
+                    ImGui.Text(info);
+                }
             
             var rightText = "";
             rightText += "v" + AppVersion;
