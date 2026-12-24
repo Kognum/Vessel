@@ -26,7 +26,7 @@ public static unsafe partial class Inspector
     private static uint _indexBufferSize;
 
     public static bool IsVisible = true;
-    public static SDL.Keycode ToggleInspectorKey = SDL.Keycode.Apostrophe; 
+    public static SDL.Keycode ToggleKey = SDL.Keycode.Apostrophe; 
 
     internal static void Initialize(GraphicsContext ctx)
     {
@@ -36,6 +36,7 @@ public static unsafe partial class Inspector
         ImGui.SetCurrentContext(_imguiContext);
 
         var io = ImGui.GetIO();
+        io.NativePtr->IniFilename = null; // maybe change this l8r???? found it kinda annoying
         io.ConfigFlags |= ImGuiConfigFlags.NavEnableKeyboard;
         io.BackendFlags |= ImGuiBackendFlags.RendererHasVtxOffset;
 
@@ -200,7 +201,7 @@ public static unsafe partial class Inspector
     {
         var eventType = (SDL.EventType)e.Type;
 
-        if (eventType == SDL.EventType.KeyDown && e.Key.Key == ToggleInspectorKey)
+        if (eventType == SDL.EventType.KeyDown && e.Key.Key == ToggleKey)
         {
             if (e.Key.Mod == SDL.Keymod.LShift)
                 Input.MouseCaptured = !Input.MouseCaptured;

@@ -167,7 +167,7 @@ public static partial class GraphicsServer
     
     #endregion
     
-    public static void UpdateCameraMatrices(ref CameraComponent camera, in Matrix4x4 worldMatrix)
+    internal static void UpdateCameraMatrices(ref CameraComponent camera, in Matrix4x4 worldMatrix)
     {
         ExtractWorldPose(in worldMatrix, out Vector3 position, out Vector3 forward, out Vector3 up);
 

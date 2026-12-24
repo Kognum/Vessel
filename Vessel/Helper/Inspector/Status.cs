@@ -47,7 +47,7 @@ public static unsafe partial class Inspector
 
             GraphicsServer.GetCurrentCamera(out var camEntity);
             if (camEntity > 0) // because it was throwing when scene didnt had a cam, kind of stupid TODO remove this l8r
-                ImGui.Text($"POS: {Game.CurrentWorld.GetComponent<TransformComponent>(camEntity).Position}");
+                ImGui.Text($"POS: {Game.CurrentWorld.GetComponent<TransformComponent>(camEntity).Position:F3}");
             else
                 ImGui.Text("POS: (ORIGIN)");
 

@@ -45,6 +45,8 @@ public interface IComponentPool
 {
     int Count { get; }
     Entity[] DenseEntities { get; }
+    Type ComponentType { get; }
+    object GetBoxed(Entity of);
     bool HasComponent(Entity of);
     void RemoveComponent(Entity of);
     void AddBoxed(Entity to, object component);
@@ -58,6 +60,8 @@ public class ComponentPool<T> : IComponentPool
     public int Count { get; private set; } = 0;
 
     public Entity[] DenseEntities => DenseToEntity;
+    public Type ComponentType => typeof(T);
+    public object GetBoxed(Entity of) => GetComponent(of);
 
     private readonly Dictionary<Entity, int> _sparse = new();
     private World? _world;

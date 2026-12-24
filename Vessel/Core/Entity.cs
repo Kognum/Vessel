@@ -8,17 +8,18 @@ namespace Vessel.Core
     {
         private ulong _nextEntity = 1;
         private readonly Dictionary<Entity, List<IComponentPool>> _entityPools = new();
+        public IReadOnlyList<IComponentPool> GetPools(Entity of) =>
+            _entityPools.TryGetValue(of, out var pools) ? pools : Array.Empty<IComponentPool>();
 
-        private readonly HashSet<Entity> _aliveEntities = new();
-        public int AliveEntityCount => _aliveEntities.Count;
+        internal readonly HashSet<Entity> AliveEntities = new();
 
         public bool IsAlive(Entity entity) =>
-            entity != 0 && _aliveEntities.Contains(entity);
+            entity != 0 && AliveEntities.Contains(entity);
 
         public Entity AddRawEntity()
         {
             Entity entity = _nextEntity++;
-            _aliveEntities.Add(entity);
+            AliveEntities.Add(entity);
             return entity;
         }
 
@@ -127,7 +128,7 @@ namespace Vessel.Core
                 _entityPools.Remove(entity);
             }
 
-            _aliveEntities.Remove(entity);
+            AliveEntities.Remove(entity);
         }
         private void UnlinkFromParent(Entity entity)
         {

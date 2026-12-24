@@ -13,6 +13,7 @@ public static unsafe partial class Inspector
         if (ImGui.BeginMainMenuBar())
         {
             if (ImGui.MenuItem("OPEN SCENE")) RequestSceneLoad();
+            if (ImGui.MenuItem("SETTINGS")) _showSettings = !_showSettings;
             if (ImGui.MenuItem("INSPECTOR")) _showInspector = !_showInspector;
             if (ImGui.MenuItem("LOGGER")) _showLogger = !_showLogger;
             if (ImGui.MenuItem("MONITOR")) _showMonitor = !_showMonitor;

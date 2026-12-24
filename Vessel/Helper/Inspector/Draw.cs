@@ -11,6 +11,7 @@ public static unsafe partial class Inspector
         DrawMenuBar(io);
         DrawStatusBar(io);
         
+        DrawSettings(io);
         DrawInspector(io);
         DrawLogger(io);
         DrawMonitor(io);
