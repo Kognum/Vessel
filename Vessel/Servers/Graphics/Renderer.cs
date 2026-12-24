@@ -79,7 +79,7 @@ public static partial class GraphicsServer
 
     private static void InitializeRenderer()
     {
-        var swapchainFormat = SDL.GetGPUSwapchainTextureFormat(_ctx.Device, _ctx.Window);
+        var swapchainFormat = SDL.GetGPUSwapchainTextureFormat(Context.Device, Context.Window);
         _encodeSrgb = swapchainFormat is not (SDL.GPUTextureFormat.R8G8B8A8UnormSRGB or SDL.GPUTextureFormat.B8G8R8A8UnormSRGB);
 
         _gbufferPipeline = CreateShaderPipeline(
@@ -97,13 +97,13 @@ public static partial class GraphicsServer
 
         InitializeShadows();
 
-        _white = new GpuTexture(_ctx, 1, 1, SDL.GPUTextureFormat.R8G8B8A8Unorm, SDL.GPUTextureUsageFlags.Sampler);
+        _white = new GpuTexture(Context, 1, 1, SDL.GPUTextureFormat.R8G8B8A8Unorm, SDL.GPUTextureUsageFlags.Sampler);
         _white.UploadLayer<byte>([255, 255, 255, 255], 4);
     }
 
     private static void CleanupRenderer()
     {
-        SDL.WaitForGPUIdle(_ctx.Device);
+        SDL.WaitForGPUIdle(Context.Device);
 
         var meshPool = Game.CurrentWorld.GetPool<MeshComponent>();
         for (int i = 0; i < meshPool.Count; i++)
@@ -130,17 +130,17 @@ public static partial class GraphicsServer
 
         if (_gbufferPipeline != IntPtr.Zero)
         {
-            SDL.ReleaseGPUGraphicsPipeline(_ctx.Device, _gbufferPipeline);
+            SDL.ReleaseGPUGraphicsPipeline(Context.Device, _gbufferPipeline);
             _gbufferPipeline = IntPtr.Zero;
         }
         if (_doubleSidedPipeline != IntPtr.Zero)
         {
-            SDL.ReleaseGPUGraphicsPipeline(_ctx.Device, _doubleSidedPipeline);
+            SDL.ReleaseGPUGraphicsPipeline(Context.Device, _doubleSidedPipeline);
             _doubleSidedPipeline = IntPtr.Zero;
         }
         if (_compositePipeline != IntPtr.Zero)
         {
-            SDL.ReleaseGPUGraphicsPipeline(_ctx.Device, _compositePipeline);
+            SDL.ReleaseGPUGraphicsPipeline(Context.Device, _compositePipeline);
             _compositePipeline = IntPtr.Zero;
         }
     }
@@ -155,7 +155,7 @@ public static partial class GraphicsServer
             ref var instance = ref pool.Dense[i];
 
             if (instance.GpuBuffers == null && instance.Mesh.Vertices.Length > 0 && instance.Mesh.Indices.Length > 0)
-                instance.GpuBuffers = new GpuMesh(_ctx, instance.Mesh);
+                instance.GpuBuffers = new GpuMesh(Context, instance.Mesh);
 
             for (int m = 0; m < instance.Materials.Length; m++)
             {
@@ -165,7 +165,7 @@ public static partial class GraphicsServer
 
                 var data = material.DiffuseMap;
                 var texture = new GpuTexture(
-                    _ctx, data.Width, data.Height, SDL.GPUTextureFormat.R8G8B8A8UnormSRGB,
+                    Context, data.Width, data.Height, SDL.GPUTextureFormat.R8G8B8A8UnormSRGB,
                     SDL.GPUTextureUsageFlags.Sampler, filter: SDL.GPUFilter.Linear,
                     addressMode: SDL.GPUSamplerAddressMode.Repeat);
                 try
@@ -191,17 +191,17 @@ public static partial class GraphicsServer
         _normal?.Dispose();
         _albedo?.Dispose();
 
-        _depth = new(_ctx, width, height, SDL.GPUTextureFormat.D32Float, SDL.GPUTextureUsageFlags.DepthStencilTarget | SDL.GPUTextureUsageFlags.Sampler);
-        _normal = new(_ctx, width, height, SDL.GPUTextureFormat.R16G16B16A16Float, SDL.GPUTextureUsageFlags.ColorTarget | SDL.GPUTextureUsageFlags.Sampler);
-        _albedo = new(_ctx, width, height, SDL.GPUTextureFormat.R8G8B8A8Unorm, SDL.GPUTextureUsageFlags.ColorTarget | SDL.GPUTextureUsageFlags.Sampler);
+        _depth = new(Context, width, height, SDL.GPUTextureFormat.D32Float, SDL.GPUTextureUsageFlags.DepthStencilTarget | SDL.GPUTextureUsageFlags.Sampler);
+        _normal = new(Context, width, height, SDL.GPUTextureFormat.R16G16B16A16Float, SDL.GPUTextureUsageFlags.ColorTarget | SDL.GPUTextureUsageFlags.Sampler);
+        _albedo = new(Context, width, height, SDL.GPUTextureFormat.R8G8B8A8Unorm, SDL.GPUTextureUsageFlags.ColorTarget | SDL.GPUTextureUsageFlags.Sampler);
     }
 
     public static void Draw()
     {
         PrepareSceneResources();
 
-        var command = Assert.SdlPointer(SDL.AcquireGPUCommandBuffer(_ctx.Device));
-        if (!SDL.WaitAndAcquireGPUSwapchainTexture(command, _ctx.Window, out var swapchain, out uint width, out uint height))
+        var command = Assert.SdlPointer(SDL.AcquireGPUCommandBuffer(Context.Device));
+        if (!SDL.WaitAndAcquireGPUSwapchainTexture(command, Context.Window, out var swapchain, out uint width, out uint height))
         {
             SDL.CancelGPUCommandBuffer(command);
             throw new InvalidOperationException(SDL.GetError());
@@ -216,8 +216,7 @@ public static partial class GraphicsServer
         UpdateWorldMatrices();
         ResizeRenderTargets((int)width, (int)height);
 
-        var fallbackCamera = new CameraComponent();
-        ref var camera = ref GetCurrentCamera(out Entity cameraEntity, ref fallbackCamera);
+        ref var camera = ref GetCurrentCamera(out Entity cameraEntity);
         camera.Aspect = (float)width / height;
         Matrix4x4 cameraWorld = cameraEntity != 0
             ? ComputeEntityWorldMatrix(Game.CurrentWorld, cameraEntity)
@@ -239,6 +238,9 @@ public static partial class GraphicsServer
         ExecuteSpotShadows(command, spotShadowCount);
         DrawGBuffer(command, in camera);
         DrawComposite(command, swapchain, in camera, ref compositeUniforms);
+#if DEBUG
+        Inspector.Render(command, swapchain, (int)width, (int)height);
+#endif
 
         Assert.SdlCondition(SDL.SubmitGPUCommandBuffer(command));
     }
@@ -473,7 +475,7 @@ public static partial class GraphicsServer
             throw new ArgumentException("Expected an HDR environment with RGBA float pixels.", nameof(env.BackgroundTexture));
 
         var gpuTexture = new GpuTexture(
-            _ctx, width, height, SDL.GPUTextureFormat.R32G32B32A32Float,
+            Context, width, height, SDL.GPUTextureFormat.R32G32B32A32Float,
             SDL.GPUTextureUsageFlags.Sampler, filter: SDL.GPUFilter.Linear,
             addressMode: SDL.GPUSamplerAddressMode.Repeat);
         try

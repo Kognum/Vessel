@@ -36,7 +36,7 @@ public static partial class GraphicsServer
     {
         if (_shadowPipeline != IntPtr.Zero)
         {
-            SDL.ReleaseGPUGraphicsPipeline(_ctx.Device, _shadowPipeline);
+            SDL.ReleaseGPUGraphicsPipeline(Context.Device, _shadowPipeline);
             _shadowPipeline = IntPtr.Zero;
         }
         _directionalShadowMapArray?.Dispose();
@@ -47,7 +47,7 @@ public static partial class GraphicsServer
     }
 
     private static GpuTexture CreateShadowMap(int size, int layers, string label) => new(
-        _ctx,
+        Context,
         size, size,
         SDL.GPUTextureFormat.D32Float,
         SDL.GPUTextureUsageFlags.DepthStencilTarget | SDL.GPUTextureUsageFlags.Sampler,

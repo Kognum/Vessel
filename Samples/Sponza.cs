@@ -51,10 +51,7 @@ world.AddEntity(
             OnUpdate = dt =>
             {
                 if (Input.IsKeyJustPressed(SDL.Keycode.Escape))
-                    if (Input.MouseCaptured)
-                        Input.MouseCaptured = false;
-                    else
-                        Game.Quit();
+                    Game.Quit();
 
                 var self = world.FindEntity(called: "fly_navigation");
                 ref var transform = ref world.GetComponent<TransformComponent>(of: self);

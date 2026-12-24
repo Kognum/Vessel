@@ -1,3 +1,5 @@
+// TODO yolo'd this with AI, needs code review, works for now
+
 using System.Numerics;
 using System.Text.Json;
 using SixLabors.ImageSharp;
@@ -15,11 +17,10 @@ public static class GltfReader
     public static World Load(
         string fullPath,
         TransformComponent? rootTransform = null,
-        MaterialData? overrideMaterial = null,
-        float lightIntensityScale = 1f / 683f)
+        MaterialData? overrideMaterial = null)
     {
         var world = new World();
-        LoadInto(world, fullPath, rootTransform: rootTransform, overrideMaterial: overrideMaterial, lightIntensityScale: lightIntensityScale);
+        LoadInto(world, fullPath, rootTransform: rootTransform, overrideMaterial: overrideMaterial);
         return world;
     }
 
@@ -28,8 +29,7 @@ public static class GltfReader
         string fullPath,
         Entity? asChildOf = null,
         TransformComponent? rootTransform = null,
-        MaterialData? overrideMaterial = null,
-        float lightIntensityScale = 1f / 683f)
+        MaterialData? overrideMaterial = null)
     {
         string baseDir = Path.GetDirectoryName(fullPath) ?? "";
         var (jsonBytes, glbBinChunk) = ReadContainer(fullPath);
@@ -47,6 +47,7 @@ public static class GltfReader
 
         var decodedImages = new Dictionary<int, CpuTexture>();
         var materials = ReadMaterials(root, overrideMaterial, textures, images, bufferViews, buffers, baseDir, decodedImages);
+        float lightIntensityScale = 1f / 683f; // blender export light intensity in lux/m^2, this just converts it to normalize values
         var lights = ReadLights(root, lightIntensityScale);
 
         string rootName = Path.GetFileNameWithoutExtension(fullPath);

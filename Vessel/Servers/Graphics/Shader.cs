@@ -6,9 +6,9 @@ namespace Vessel.Servers;
 
 public static partial class GraphicsServer
 {
-    private static unsafe IntPtr LoadShader(string name, SDL.GPUShaderStage stage, uint samplers, uint uniforms)
+    internal static unsafe IntPtr LoadShader(string name, SDL.GPUShaderStage stage, uint samplers, uint uniforms)
     {
-        var formats = SDL.GetGPUShaderFormats(_ctx.Device);
+        var formats = SDL.GetGPUShaderFormats(Context.Device);
         var format = 
             (formats & SDL.GPUShaderFormat.SPIRV) != 0 ? 
                 SDL.GPUShaderFormat.SPIRV :
@@ -43,7 +43,7 @@ public static partial class GraphicsServer
                 NumUniformBuffers = uniforms,
                 Entrypoint = format == SDL.GPUShaderFormat.MSL ? "main0" : "main"
             };
-            return Assert.SdlPointer(SDL.CreateGPUShader(_ctx.Device, in info));
+            return Assert.SdlPointer(SDL.CreateGPUShader(Context.Device, in info));
         }
     }
 
@@ -130,13 +130,13 @@ public static partial class GraphicsServer
                         DepthStencilFormat = SDL.GPUTextureFormat.D32Float
                     }
                 };
-                return Assert.SdlPointer(SDL.CreateGPUGraphicsPipeline(_ctx.Device, in info));
+                return Assert.SdlPointer(SDL.CreateGPUGraphicsPipeline(Context.Device, in info));
             }
         }
         finally
         {
-            SDL.ReleaseGPUShader(_ctx.Device, vertexShader);
-            if (fragmentShader != IntPtr.Zero) SDL.ReleaseGPUShader(_ctx.Device, fragmentShader);
+            SDL.ReleaseGPUShader(Context.Device, vertexShader);
+            if (fragmentShader != IntPtr.Zero) SDL.ReleaseGPUShader(Context.Device, fragmentShader);
         }
     }
 

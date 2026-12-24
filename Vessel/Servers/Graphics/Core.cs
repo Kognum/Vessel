@@ -8,26 +8,27 @@ namespace Vessel.Servers;
 
 public static partial class GraphicsServer
 {
-    private static GraphicsContext _ctx = null!;
+    internal static GraphicsContext Context = null!;
 
     internal static void Initialize(IntPtr window)
     {
-        _ctx = new GraphicsContext(window);
+        Context = new GraphicsContext(window);
         InitializeRenderer();
     }
     internal static void Cleanup()
     {
-        if (_ctx == null!)
+        if (Context == null!)
             return;
 
         CleanupRenderer();
-        _ctx.Dispose();
-        _ctx = null!;
+        Context.Dispose();
+        Context = null!;
     }
     
     # region Scene Graph
     
-    private static ref CameraComponent GetCurrentCamera(out Entity cameraEntity, ref CameraComponent fallback)
+    private static CameraComponent _fallbackCamera = new ();
+    public static ref CameraComponent GetCurrentCamera(out Entity cameraEntity)
     {
         var pool = Game.CurrentWorld.GetPool<CameraComponent>();
         if (pool.Count > 0)
@@ -47,7 +48,8 @@ public static partial class GraphicsServer
         }
 
         cameraEntity = 0;
-        return ref fallback;
+        
+        return ref _fallbackCamera;
     }
     
     public static MeshComponent[] GetMeshes() =>
@@ -58,8 +60,8 @@ public static partial class GraphicsServer
 
     internal static void DisposeMeshResources(ref MeshComponent mesh)
     {
-        if (_ctx != null!)
-            SDL.WaitForGPUIdle(_ctx.Device);
+        if (Context != null!)
+            SDL.WaitForGPUIdle(Context.Device);
 
         mesh.GpuBuffers?.Dispose();
         mesh.GpuBuffers = null;
@@ -73,10 +75,10 @@ public static partial class GraphicsServer
 
     internal static void DisposeWorldResources(World world)
     {
-        if (_ctx == null!)
+        if (Context == null!)
             return;
 
-        SDL.WaitForGPUIdle(_ctx.Device);
+        SDL.WaitForGPUIdle(Context.Device);
 
         var meshPool = world.GetPool<MeshComponent>();
         for (int i = 0; i < meshPool.Count; i++)
@@ -165,13 +167,6 @@ public static partial class GraphicsServer
     
     #endregion
     
-    public static void UpdateCameraMatrices(ref CameraComponent camera, TransformComponent? transform)
-    {
-        var t = transform ?? new TransformComponent();
-        Matrix4x4 worldMatrix = BuildLocalMatrix(in t);
-        UpdateCameraMatrices(ref camera, in worldMatrix);
-    }
-
     public static void UpdateCameraMatrices(ref CameraComponent camera, in Matrix4x4 worldMatrix)
     {
         ExtractWorldPose(in worldMatrix, out Vector3 position, out Vector3 forward, out Vector3 up);

@@ -13,8 +13,11 @@ public static partial class Game
     {
         _prevElapsedTime = SDL.GetTicks() / 1000.0d; // avoids physics going crazy if engine takes too long loading stuff while in the first frame
         
-        Input.Initialize(_window);
-        GraphicsServer.Initialize(_window);
+        Input.Initialize(Window);
+        GraphicsServer.Initialize(Window);
+#if DEBUG
+        Inspector.Initialize(GraphicsServer.Context);
+#endif
         _engineReady = true;
         
         CurrentWorld.RunSystems(CallbackType.Startup);
@@ -25,6 +28,9 @@ public static partial class Game
         DeinitializeWorldScripts();
         
         _engineReady = false;
+#if DEBUG
+        Inspector.Cleanup();
+#endif
         GraphicsServer.Cleanup();
         Input.Cleanup();
     }
@@ -37,7 +43,10 @@ public static partial class Game
     {
         if ((SDL.EventType)e.Type == SDL.EventType.Quit)
             Game.Quit();
-        
+
+#if DEBUG
+        Inspector.ProcessEvent(e);
+#endif
         Input.Update(e);
         CurrentWorld.RunSystems(CallbackType.Input);
     }

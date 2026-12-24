@@ -30,7 +30,7 @@ public static partial class Game
 
     private static bool _engineReady = false;
     private static bool _shouldQuit = false;
-    private static IntPtr _window;
+    internal static IntPtr Window;
     public static void Run()
     {
         try
@@ -51,7 +51,7 @@ public static partial class Game
                 SDL.Init(SDL.InitFlags.Video)
                 );
 
-            _window = Assert.SdlPointer(
+            Window = Assert.SdlPointer(
                 SDL.CreateWindow(assembly.Name ?? "", WindowWidth, WindowHeight, SDL.WindowFlags.Resizable | SDL.WindowFlags.HighPixelDensity)
                 );
 
@@ -92,7 +92,7 @@ public static partial class Game
         {
             Cleanup();
             
-            if (_window != IntPtr.Zero) SDL.DestroyWindow(_window);
+            if (Window != IntPtr.Zero) SDL.DestroyWindow(Window);
             SDL.Quit();
         }
     }
