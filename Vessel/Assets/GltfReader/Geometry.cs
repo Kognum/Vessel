@@ -58,11 +58,10 @@ public static partial class GltfReader
             if (normals == null)
                 GenerateNormals(vertices, indices, startIdx);
 
-            int matKey = ctx.OverrideMaterial.HasValue ? -2 : GetInt(prim, "material", -1);
+            int matKey = GetInt(prim, "material", -1);
             if (!materialSlots.TryGetValue(matKey, out int matSlot))
             {
-                MaterialData mat = ctx.OverrideMaterial
-                    ?? (matKey >= 0 && ctx.Materials.TryGetValue(matKey, out var found) ? found : new MaterialData());
+                MaterialData mat = matKey >= 0 && ctx.Materials.TryGetValue(matKey, out var found) ? found : new MaterialData();
                 matSlot = materials.Count;
                 materials.Add(mat);
                 materialSlots[matKey] = matSlot;
@@ -97,7 +96,7 @@ public static partial class GltfReader
     private static Dictionary<int, MaterialData> ReadMaterials(LoadContext ctx, JsonElement root)
     {
         var map = new Dictionary<int, MaterialData>();
-        if (ctx.OverrideMaterial.HasValue || !root.TryGetProperty("materials", out var matsElem))
+        if (!root.TryGetProperty("materials", out var matsElem))
             return map;
 
         int index = 0;

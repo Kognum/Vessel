@@ -6,16 +6,13 @@ using SDL3;
 using Vessel;
 using Vessel.Assets;
 using Vessel.Components;
-using Vessel.Core;
 using Vessel.Helper;
 using Vessel.Servers.Graphics;
 var entryPointDir = AppContext.GetData("EntryPointFileDirectoryPath")! as string ?? "";
 
-var world = new World();
-
 // Load Map
 string sponza = Path.Combine(entryPointDir, "Resources", "sponza.glb");
-GltfReader.LoadInto(world, sponza);
+var world = GltfReader.Load(sponza);
 
 // Setup Environment
 string skybox = Path.Combine(entryPointDir, "Resources", "skybox.exr");

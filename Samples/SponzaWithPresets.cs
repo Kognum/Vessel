@@ -6,13 +6,10 @@ using SDL3;
 using Vessel;
 using Vessel.Assets;
 using Vessel.Components;
-using Vessel.Core;
 using Vessel.Helper;
 using Vessel.Servers.Graphics;
 using Environment = Vessel.Servers.Graphics.Environment;
 var entryPointDir = AppContext.GetData("EntryPointFileDirectoryPath")! as string ?? "";
-
-var world = new World();
 
 // Setup Environment
 string skybox = Path.Combine(entryPointDir, "Resources", "skybox.exr");
@@ -47,7 +44,7 @@ GltfReader.Presets.Prefabs.Add("flycam", [
             if (Input.IsKeyJustPressed(SDL.Keycode.Escape))
                 Game.Quit();
 
-            ref var transform = ref world.GetComponent<TransformComponent>(of: self);
+            ref var transform = ref Game.CurrentWorld.GetComponent<TransformComponent>(of: self);
 
             const float mouseSensitivity = 0.15f;
             if (Input.MouseCaptured)
@@ -80,7 +77,7 @@ GltfReader.Presets.Prefabs.Add("flycam", [
 
 // Load Map
 string sponza = Path.Combine(entryPointDir, "Resources", "sponza_with_presets.glb");
-GltfReader.LoadInto(world, sponza);
+var world = GltfReader.Load(sponza);
 
-Game.CurrentWorld = world;
+Game.CurrentWorld = world; 
 Game.Run();

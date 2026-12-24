@@ -21,7 +21,7 @@
         <PackageReference Include="ImGui.NET" Version="1.91.6.1" />
     </ItemGroup>
 
-    <Target Name="CompileShaders" BeforeTargets="AssignTargetPaths" Condition="'$(DesignTimeBuild)' != 'true'">
+    <Target Name="CompileShaders" BeforeTargets="AssignTargetPaths" Condition="'$(SkipShaderCompilation)' != 'true'">
         <Exec Command="call &quot;$(MSBuildProjectDirectory)\Shaders\compile.bat&quot;" WorkingDirectory="$(MSBuildProjectDirectory)/Shaders" Condition="$([MSBuild]::IsOSPlatform('Windows'))" />
         <Exec Command="bash &quot;$(MSBuildProjectDirectory)/Shaders/compile.sh&quot;" WorkingDirectory="$(MSBuildProjectDirectory)/Shaders" Condition="!$([MSBuild]::IsOSPlatform('Windows'))" />
 

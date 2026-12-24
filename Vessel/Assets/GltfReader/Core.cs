@@ -2,7 +2,6 @@ using System.Text.Json;
 using Vessel.Components;
 using Vessel.Core;
 using Vessel.Servers.Graphics;
-using Environment = Vessel.Servers.Graphics.Environment;
 
 namespace Vessel.Assets;
 
@@ -22,72 +21,13 @@ public static partial class GltfReader
         public required List<JsonElement> Nodes { get; init; }
         public required List<LightComponent> Lights { get; init; }
         public required List<CameraComponent> Cameras { get; init; }
-        public required MaterialData? OverrideMaterial { get; init; }
-        public required ImportBindings Bindings { get; init; }
         public Dictionary<int, CpuTexture> DecodedImages { get; } = new();
         public Dictionary<int, MaterialData> Materials { get; set; } = new();
     }
 
-    public static World Load(
-        string fullPath,
-        TransformComponent? rootTransform = null,
-        MaterialData? overrideMaterial = null,
-        Dictionary<string, World>? withPrefabs = null,
-        Dictionary<string, ScriptComponent>? withScripts = null,
-        Dictionary<string, Environment>? withEnvironments = null)
+    public static World Load(string fullPath)
     {
         var world = new World();
-        LoadIntoCore(world, fullPath, null, rootTransform, overrideMaterial,
-            new ImportBindings(withPrefabs, null, withScripts, withEnvironments));
-        return world;
-    }
-
-    public static World Load(
-        string fullPath,
-        Dictionary<string, object[]> withPrefabs,
-        TransformComponent? rootTransform = null,
-        MaterialData? overrideMaterial = null,
-        Dictionary<string, ScriptComponent>? withScripts = null,
-        Dictionary<string, Environment>? withEnvironments = null)
-    {
-        var world = new World();
-        LoadIntoCore(world, fullPath, null, rootTransform, overrideMaterial,
-            new ImportBindings(null, withPrefabs, withScripts, withEnvironments));
-        return world;
-    }
-
-    public static Entity LoadInto(
-        World world,
-        string fullPath,
-        Entity? asChildOf = null,
-        TransformComponent? rootTransform = null,
-        MaterialData? overrideMaterial = null,
-        Dictionary<string, World>? withPrefabs = null,
-        Dictionary<string, ScriptComponent>? withScripts = null,
-        Dictionary<string, Environment>? withEnvironments = null) =>
-        LoadIntoCore(world, fullPath, asChildOf, rootTransform, overrideMaterial,
-            new ImportBindings(withPrefabs, null, withScripts, withEnvironments));
-
-    public static Entity LoadInto(
-        World world,
-        string fullPath,
-        Dictionary<string, object[]> withPrefabs,
-        Entity? asChildOf = null,
-        TransformComponent? rootTransform = null,
-        MaterialData? overrideMaterial = null,
-        Dictionary<string, ScriptComponent>? withScripts = null,
-        Dictionary<string, Environment>? withEnvironments = null) =>
-        LoadIntoCore(world, fullPath, asChildOf, rootTransform, overrideMaterial,
-            new ImportBindings(null, withPrefabs, withScripts, withEnvironments));
-
-    private static Entity LoadIntoCore(
-        World world,
-        string fullPath,
-        Entity? asChildOf,
-        TransformComponent? rootTransform,
-        MaterialData? overrideMaterial,
-        in ImportBindings bindings)
-    {
         string baseDir = Path.GetDirectoryName(fullPath) ?? "";
         var (jsonBytes, glbBinChunk) = ReadContainer(fullPath);
 
@@ -105,15 +45,13 @@ public static partial class GltfReader
             Meshes = ReadElementList(root, "meshes"),
             Nodes = ReadElementList(root, "nodes"),
             Lights = ReadLights(root, BlenderLightIntensityScale),
-            Cameras = ReadCameras(root),
-            OverrideMaterial = overrideMaterial,
-            Bindings = bindings
+            Cameras = ReadCameras(root)
         };
         ctx.Materials = ReadMaterials(ctx, root);
 
         string rootName = Path.GetFileNameWithoutExtension(fullPath);
-        Entity rootEntity = world.AddEntity(rootName, asChildOf: asChildOf);
-        world.AddComponent(rootEntity, rootTransform ?? new TransformComponent());
+        Entity rootEntity = world.AddEntity(rootName);
+        world.AddComponent(rootEntity, new TransformComponent());
 
         if (root.TryGetProperty("scenes", out var scenesElem))
         {
@@ -124,7 +62,7 @@ public static partial class GltfReader
             {
                 if (current == sceneIdx)
                 {
-                    ApplyExtras(world, scene, ctx.Bindings);
+                    ApplyExtras(world, scene);
 
                     if (scene.TryGetProperty("nodes", out var rootNodes))
                     {
@@ -137,6 +75,6 @@ public static partial class GltfReader
             }
         }
 
-        return rootEntity;
+        return world;
     }
 }

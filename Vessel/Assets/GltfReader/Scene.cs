@@ -17,17 +17,11 @@ public static partial class GltfReader
         string nodeName = GetString(node, "name", $"Node_{nodeIdx}");
         bool hasChildren = node.TryGetProperty("children", out var childrenProp);
 
-        Entity entity;
-        if (nodeName.StartsWith(PrefabPrefix, StringComparison.Ordinal))
-        {
-            entity = BuildPrefabNode(world, ctx, node, nodeName, parentEntity);
-        }
-        else
-        {
-            entity = BuildStandardNode(world, ctx, node, nodeName, parentEntity, hasChildren);
-        }
+        Entity entity = nodeName.StartsWith(PrefabPrefix, StringComparison.Ordinal)
+            ? BuildPrefabNode(world, node, nodeName, parentEntity)
+            : BuildStandardNode(world, ctx, node, nodeName, parentEntity, hasChildren);
 
-        ApplyExtras(world, node, ctx.Bindings, entity);
+        ApplyExtras(world, node, entity);
 
         if (hasChildren)
         {
@@ -36,18 +30,18 @@ public static partial class GltfReader
         }
     }
 
-    private static Entity BuildPrefabNode(World world, LoadContext ctx, JsonElement node, string nodeName, Entity parentEntity)
+    private static Entity BuildPrefabNode(World world, JsonElement node, string nodeName, Entity parentEntity)
     {
         string prefabKey = StripBlenderSuffix(nodeName[PrefabPrefix.Length..]);
         Entity entity = world.AddEntity(nodeName, asChildOf: parentEntity);
         TransformComponent nodeTransform = ReadLocalTransform(node);
         world.AddComponent(entity, nodeTransform);
 
-        if (ctx.Bindings.TryGetWorldPrefab(prefabKey, out var prefabWorld))
+        if (Presets.Prefabs.TryGetWorld(prefabKey, out var prefabWorld))
         {
             world.MergeFrom(prefabWorld, asChildOf: entity);
         }
-        else if (ctx.Bindings.TryGetComponentPrefab(prefabKey, out var prefabComponents))
+        else if (Presets.Prefabs.TryGetComponents(prefabKey, out var prefabComponents))
         {
             foreach (var component in prefabComponents)
             {
