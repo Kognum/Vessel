@@ -75,6 +75,9 @@ public static partial class GltfReader
             }
         }
 
+#if DEBUG
+        world.ImportSnapshot = CaptureSnapshot(world);
+#endif
         return world;
     }
 }

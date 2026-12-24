@@ -18,4 +18,7 @@ public partial class World
 
     public Environment Environment = new ();
     public string? SourcePath { get; internal set; }
+#if DEBUG
+    internal object? ImportSnapshot;
+#endif
 }
