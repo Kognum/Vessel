@@ -1,6 +1,25 @@
 ﻿#!/usr/bin/env dotnet
 #:project ../Vessel/Vessel.csproj
 
+// @@@  @@@ @@@@@@@@  @@@@@@   @@@@@@  @@@@@@@@ @@@     
+// @@@  @@@ @@@@@@@@ @@@@@@@  @@@@@@@  @@@@@@@@ @@@     
+// @@!  @@@ @@!      !@@      !@@      @@!      @@!     
+// !@!  @!@ !@!      !@!      !@!      !@!      !@!     
+// @!@  !@! @!!!:!   !!@@!!   !!@@!!   @!!!:!   @!!     
+// !@!  !!! !!!!!:    !!@!!!   !!@!!!  !!!!!:   !!!     
+// :!:  !!: !!:           !:!      !:! !!:      !!:     
+//  ::!!:!  :!:          !:!      !:!  :!:       :!:    
+//   ::::    :: :::: :::: ::  :::: ::   :: ::::  :: ::::
+//    :     : :: ::  :: : :   :: : :   : :: ::  : :: : : (SAMPLE)
+//
+// SPONZA
+// DESC.: Vessel sits between a game framework and a game engine, it borrows a declarative focused architecture from
+// bevy and flutter while still having the quick scene tree focused workflow of unity and godot. This sample code
+// showcases how to load a basic scene with a fly navigation camera. There's barely any classes in vessel, it's mostly
+// static classes, structs and arrays, so everything is really cheap on the cpu and memory efficient thanks to SIMD.
+// We aren't trying to be the fastest and most modern engine around, just fast enough with a classic architecture
+// all while being built on top of modern libs like sdl3, box3d and fmod.
+
 using System.Numerics;
 using SDL3;
 using Vessel;
@@ -23,7 +42,7 @@ world.Environment.TonemappingExposure = .75f;
 
 // Create Camera
 world.AddEntity(
-    called: "fly_navigation",
+    called: "flycam",
     withComponents: [
         new TransformComponent
         {

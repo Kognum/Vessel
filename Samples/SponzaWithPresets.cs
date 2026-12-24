@@ -1,6 +1,22 @@
 #!/usr/bin/env dotnet
 #:project ../Vessel/Vessel.csproj
 
+// @@@  @@@ @@@@@@@@  @@@@@@   @@@@@@  @@@@@@@@ @@@     
+// @@@  @@@ @@@@@@@@ @@@@@@@  @@@@@@@  @@@@@@@@ @@@     
+// @@!  @@@ @@!      !@@      !@@      @@!      @@!     
+// !@!  @!@ !@!      !@!      !@!      !@!      !@!     
+// @!@  !@! @!!!:!   !!@@!!   !!@@!!   @!!!:!   @!!     
+// !@!  !!! !!!!!:    !!@!!!   !!@!!!  !!!!!:   !!!     
+// :!:  !!: !!:           !:!      !:! !!:      !!:     
+//  ::!!:!  :!:          !:!      !:!  :!:       :!:    
+//   ::::    :: :::: :::: ::  :::: ::   :: ::::  :: ::::
+//    :     : :: ::  :: : :   :: : :   : :: ::  : :: : : (SAMPLE)
+//
+// SPONZA (WITH PRESETS)
+// DESC.: Same scene as b4, but now it properly supports hot reloading by making the engine keep track of
+// presets that gets replaced on import. Everything is still declarative, no need for classes, easy on GC
+// and on your cpu.
+
 using System.Numerics;
 using SDL3;
 using Vessel;
