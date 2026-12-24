@@ -1,6 +1,7 @@
 // Frame-pacing code from: https://gafferongames.com/post/fix_your_timestep/
 
 using SDL3;
+using Vessel.Assets;
 using Vessel.Core;
 using Vessel.Helper;
 using Vessel.Servers;
@@ -38,6 +39,9 @@ public static partial class Game
     private static void Step()
     {
         Input.Reset();
+#if DEBUG
+        GltfReader.CheckHotReload();
+#endif
     }
     static void Event(SDL.Event e)
     {

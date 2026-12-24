@@ -27,7 +27,7 @@ public static partial class GltfReader
 
     public static World Load(string fullPath)
     {
-        var world = new World();
+        var world = new World { SourcePath = fullPath };
         string baseDir = Path.GetDirectoryName(fullPath) ?? "";
         var (jsonBytes, glbBinChunk) = ReadContainer(fullPath);
 
