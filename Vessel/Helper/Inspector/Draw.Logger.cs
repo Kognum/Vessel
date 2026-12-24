@@ -30,7 +30,7 @@ public static unsafe partial class Inspector
                     };
 
                     ImGui.PushStyleColor(ImGuiCol.Text, color);
-                    ImGui.TextUnformatted(line);
+                    ImGui.Text(line);
                     ImGui.PopStyleColor();
                 }
 
