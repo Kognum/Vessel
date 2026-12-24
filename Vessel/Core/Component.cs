@@ -7,8 +7,7 @@ namespace Vessel.Core;
 public partial class World
 {
     private readonly Dictionary<Type, IComponentPool> _componentPools = new();
-    public int ComponentPoolCount => _componentPools.Count;
-    
+    public int GetPoolCount => _componentPools.Count;
     public ComponentPool<T> GetPool<T>() where T : struct =>
         (ComponentPool<T>)GetPool(typeof(T));
     public IComponentPool GetPool(Type type) // TODO This function wont work if compiled with NativeAOT, not a problem for now
@@ -23,6 +22,19 @@ public partial class World
 
         return pool;
     }
+    public IReadOnlyList<IComponentPool> GetPools() => _componentPools.Values.ToList();
+    public IReadOnlyList<IComponentPool> GetPoolsOf(Entity entity)
+    {
+        List<IComponentPool>? result = null;
+        foreach (var pool in _componentPools.Values)
+        {
+            if (pool.HasComponent(entity))
+                (result ??= new List<IComponentPool>()).Add(pool);
+        }
+
+        return result ?? (IReadOnlyList<IComponentPool>)Array.Empty<IComponentPool>();
+    }
+
 
     public void AddComponent<T>(Entity to, in T component) where T : struct =>
         GetPool<T>().AddComponent(in component, to);
@@ -100,7 +112,6 @@ public class ComponentPool<T> : IComponentPool
         DenseToEntity[denseIndex] = to;
         Dense[denseIndex] = component;
         Count++;
-        _world?.TrackComponentAdded(to, this);
 
         if (_world is { IsReady: true } && Dense[denseIndex] is ScriptComponent addedScript)
             addedScript.OnSceneEnter?.Invoke();
@@ -151,6 +162,5 @@ public class ComponentPool<T> : IComponentPool
 
         Count--;
         if (RuntimeHelpers.IsReferenceOrContainsReferences<T>()) Dense[lastIndex] = default; // Clears the empty slot when T contains managed references (a.k.a. memory management for the weak and the coward)
-        _world?.TrackComponentRemoved(of, this);
     }
 }

@@ -54,7 +54,7 @@ public static unsafe partial class Inspector
             world.TimeScale = Math.Max(0f, world.TimeScale);
 
         ImGui.TextDisabled($"Ticks: {world.TickCount} | Time: {world.ElapsedTime:F1}s");
-        ImGui.TextDisabled($"Entities: {world.AliveEntities.Count} | Pools: {world.ComponentPoolCount}");
+        ImGui.TextDisabled($"Entities: {world.AliveEntities.Count} | Pools: {world.GetPoolCount}");
     }
 
     /* //TODO finish env first

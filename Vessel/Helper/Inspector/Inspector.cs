@@ -93,7 +93,7 @@ public static unsafe partial class Inspector
             ImGui.SetNextWindowSize(new Vector2(260f, 400f), ImGuiCond.FirstUseEver);
             if (ImGui.Begin(title, ref open))
             {
-                var pools = Game.CurrentWorld.GetPools(entity);
+                var pools = Game.CurrentWorld.GetPoolsOf(entity);
                 for (int i = 0; i < pools.Count; i++)
                     DrawComponent(pools[i], entity);
             }

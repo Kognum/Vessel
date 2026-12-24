@@ -7,12 +7,8 @@ namespace Vessel.Core
     public partial class World
     {
         private ulong _nextEntity = 1;
-        private readonly Dictionary<Entity, List<IComponentPool>> _entityPools = new();
-        public IReadOnlyList<IComponentPool> GetPools(Entity of) =>
-            _entityPools.TryGetValue(of, out var pools) ? pools : Array.Empty<IComponentPool>();
-
+        
         internal readonly HashSet<Entity> AliveEntities = new();
-
         public bool IsAlive(Entity entity) =>
             entity != 0 && AliveEntities.Contains(entity);
 
@@ -119,14 +115,10 @@ namespace Vessel.Core
                 DestroySingleEntity(entity);
             }
         }
-        private void DestroySingleEntity(Entity entity)
+        private void DestroySingleEntity(Entity entity) // O(pools), but still cheaper than keeping multiple sources of truth, see how this scales, might rollback
         {
-            if (_entityPools.TryGetValue(entity, out var pools))
-            {
-                for (int i = pools.Count - 1; i >= 0; i--)
-                    pools[i].RemoveComponent(entity);
-                _entityPools.Remove(entity);
-            }
+            foreach (var pool in _componentPools.Values)
+                pool.RemoveComponent(entity);
 
             AliveEntities.Remove(entity);
         }
@@ -163,24 +155,6 @@ namespace Vessel.Core
             entityHierarchy.NextSibling = 0;
         }
 
-        internal void TrackComponentAdded(Entity entity, IComponentPool pool)
-        {
-            if (!_entityPools.TryGetValue(entity, out var pools))
-            {
-                pools = new List<IComponentPool>();
-                _entityPools[entity] = pools;
-            }
-            pools.Add(pool);
-        }
-        internal void TrackComponentRemoved(Entity entity, IComponentPool pool)
-        {
-            if (_entityPools.TryGetValue(entity, out var pools))
-            {
-                pools.Remove(pool);
-                if (pools.Count == 0)
-                    _entityPools.Remove(entity);
-            }
-        }
 
         public Entity FindEntity(string called)
         {
