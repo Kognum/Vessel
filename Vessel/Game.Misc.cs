@@ -10,7 +10,7 @@ public static partial class Game
         
         CurrentWorld.Query<ScriptComponent>().ForEach((e, ref c) =>
         {
-            c.OnSceneEnter?.Invoke();
+            c.OnSceneEnter?.Invoke(e);
         });
         
         CurrentWorld.IsReady = true;
@@ -23,7 +23,7 @@ public static partial class Game
         
         CurrentWorld.Query<ScriptComponent>().ForEach((e, ref c) =>
         {
-            c.OnSceneExit?.Invoke();
+            c.OnSceneExit?.Invoke(e);
         });
     }
     
@@ -32,7 +32,7 @@ public static partial class Game
         CurrentWorld.Query<ScriptComponent>().ForEach((e, ref c) =>
         {
             if (ShouldProcess(c.ProcessMode, CurrentWorld.IsPaused))
-                c.OnUpdate?.Invoke(deltaTime);
+                c.OnUpdate?.Invoke(e, deltaTime);
         });
     }
     static void PhysicsUpdateWorldScripts(double deltaTime)
@@ -40,7 +40,7 @@ public static partial class Game
         CurrentWorld.Query<ScriptComponent>().ForEach((e, ref c) =>
         {
             if (ShouldProcess(c.ProcessMode, CurrentWorld.IsPaused))
-                c.OnPhysicsUpdate?.Invoke(deltaTime);
+                c.OnPhysicsUpdate?.Invoke(e, deltaTime);
         });
     }
     private static bool ShouldProcess(ProcessMode mode, bool isPaused) => mode switch

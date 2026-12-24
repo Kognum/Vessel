@@ -36,7 +36,7 @@ world.AddEntity(
         new CameraComponent(),
         new ScriptComponent
         {
-            OnSceneEnter = () =>
+            OnSceneEnter = (self) =>
             {
                 Input.MouseCaptured = true;
                 
@@ -48,12 +48,11 @@ world.AddEntity(
                 Input.AddAction("down", Input.Binding.WithKey(SDL.Keycode.Q));
                 Input.AddAction("sprint", Input.Binding.WithKey(SDL.Keycode.LShift));
             },
-            OnUpdate = dt =>
+            OnUpdate = (self, dt) =>
             {
                 if (Input.IsKeyJustPressed(SDL.Keycode.Escape))
                     Game.Quit();
 
-                var self = world.FindEntity(called: "fly_navigation");
                 ref var transform = ref world.GetComponent<TransformComponent>(of: self);
 
                 const float mouseSensitivity = 0.15f;

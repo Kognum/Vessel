@@ -1,0 +1,227 @@
+using System.Numerics;
+using System.Text.Json;
+
+namespace Vessel.Assets;
+
+public static partial class GltfReader
+{
+    private readonly record struct BufferView(int Buffer, int ByteOffset, int ByteLength, int ByteStride);
+    private readonly record struct AccessorInfo(byte[] Buffer, int BaseOffset, int Count, int ByteStride, int ComponentType);
+
+    private static (byte[] Json, byte[]? Binary) ReadContainer(string fullPath)
+    {
+        if (!fullPath.EndsWith(".glb", StringComparison.OrdinalIgnoreCase))
+            return (File.ReadAllBytes(fullPath), null);
+
+        using var fs = File.OpenRead(fullPath);
+        using var br = new BinaryReader(fs);
+
+        uint magic = br.ReadUInt32();
+        _ = br.ReadUInt32(); // version
+        uint totalLen = br.ReadUInt32();
+
+        if (magic != 0x46546C67) // 'glTF'
+            throw new InvalidDataException($"Not a valid GLB file: {fullPath}");
+
+        uint jsonLen = br.ReadUInt32();
+        _ = br.ReadUInt32(); // json chunk type
+        byte[] jsonBytes = br.ReadBytes((int)jsonLen);
+
+        byte[]? glbBinChunk = null;
+        if (fs.Position + 8 <= totalLen)
+        {
+            uint binLen = br.ReadUInt32();
+            _ = br.ReadUInt32(); // bin chunk type
+            glbBinChunk = br.ReadBytes((int)binLen);
+        }
+
+        return (jsonBytes, glbBinChunk);
+    }
+
+    private static byte[]? ReadUriBytes(string uri, string baseDir, bool allowMissing = false)
+    {
+        if (uri.StartsWith("data:", StringComparison.Ordinal))
+        {
+            int comma = uri.IndexOf(',');
+            return Convert.FromBase64String(uri[(comma + 1)..]);
+        }
+
+        string filePath = Path.Combine(baseDir, Uri.UnescapeDataString(uri));
+        if (allowMissing && !File.Exists(filePath))
+            return null;
+
+        return File.ReadAllBytes(filePath);
+    }
+
+    private static List<byte[]> ReadBuffers(JsonElement root, string baseDir, byte[]? glbBinChunk)
+    {
+        var buffers = new List<byte[]>();
+        if (!root.TryGetProperty("buffers", out var buffersElem))
+            return buffers;
+
+        int idx = 0;
+        foreach (var bufElem in buffersElem.EnumerateArray())
+        {
+            if (idx == 0 && glbBinChunk != null && !bufElem.TryGetProperty("uri", out _))
+                buffers.Add(glbBinChunk);
+            else if (bufElem.TryGetProperty("uri", out var uriProp))
+                buffers.Add(ReadUriBytes(uriProp.GetString() ?? "", baseDir) ?? Array.Empty<byte>());
+            else
+                buffers.Add(glbBinChunk ?? Array.Empty<byte>());
+
+            idx++;
+        }
+
+        return buffers;
+    }
+
+    private static List<BufferView> ReadBufferViews(JsonElement root)
+    {
+        var views = new List<BufferView>();
+        if (!root.TryGetProperty("bufferViews", out var bvElem))
+            return views;
+
+        foreach (var bv in bvElem.EnumerateArray())
+        {
+            views.Add(new BufferView(
+                bv.GetProperty("buffer").GetInt32(),
+                GetInt(bv, "byteOffset", 0),
+                bv.GetProperty("byteLength").GetInt32(),
+                GetInt(bv, "byteStride", 0)));
+        }
+
+        return views;
+    }
+
+    private static List<JsonElement> ReadElementList(JsonElement root, string propertyName)
+    {
+        var list = new List<JsonElement>();
+        if (root.TryGetProperty(propertyName, out var elem))
+            foreach (var item in elem.EnumerateArray())
+                list.Add(item);
+
+        return list;
+    }
+
+    private static List<int> ReadTextureSources(JsonElement root)
+    {
+        var textures = new List<int>();
+        if (root.TryGetProperty("textures", out var texElem))
+            foreach (var tex in texElem.EnumerateArray())
+                textures.Add(GetInt(tex, "source", -1));
+
+        return textures;
+    }
+
+    private static AccessorInfo GetAccessor(LoadContext ctx, int accIdx)
+    {
+        var acc = ctx.Accessors[accIdx];
+        var bv = ctx.BufferViews[acc.GetProperty("bufferView").GetInt32()];
+        return new AccessorInfo(
+            ctx.Buffers[bv.Buffer],
+            bv.ByteOffset + GetInt(acc, "byteOffset", 0),
+            acc.GetProperty("count").GetInt32(),
+            bv.ByteStride,
+            acc.GetProperty("componentType").GetInt32());
+    }
+
+    private static Vector3[] ReadVec3Accessor(LoadContext ctx, int accIdx)
+    {
+        var a = GetAccessor(ctx, accIdx);
+        int stride = a.ByteStride > 0 ? a.ByteStride : 12;
+        var res = new Vector3[a.Count];
+
+        for (int i = 0; i < a.Count; i++)
+        {
+            int pos = a.BaseOffset + i * stride;
+            res[i] = new Vector3(
+                BitConverter.ToSingle(a.Buffer, pos),
+                BitConverter.ToSingle(a.Buffer, pos + 4),
+                BitConverter.ToSingle(a.Buffer, pos + 8));
+        }
+
+        return res;
+    }
+
+    private static Vector2[] ReadVec2Accessor(LoadContext ctx, int accIdx)
+    {
+        var a = GetAccessor(ctx, accIdx);
+        var res = new Vector2[a.Count];
+
+        if (a.ComponentType == 5126) // FLOAT
+        {
+            int stride = a.ByteStride > 0 ? a.ByteStride : 8;
+            for (int i = 0; i < a.Count; i++)
+            {
+                int pos = a.BaseOffset + i * stride;
+                res[i] = new Vector2(BitConverter.ToSingle(a.Buffer, pos), BitConverter.ToSingle(a.Buffer, pos + 4));
+            }
+        }
+        else if (a.ComponentType == 5123) // UNSIGNED_SHORT normalized
+        {
+            int stride = a.ByteStride > 0 ? a.ByteStride : 4;
+            for (int i = 0; i < a.Count; i++)
+            {
+                int pos = a.BaseOffset + i * stride;
+                res[i] = new Vector2(BitConverter.ToUInt16(a.Buffer, pos) / 65535f, BitConverter.ToUInt16(a.Buffer, pos + 2) / 65535f);
+            }
+        }
+
+        return res;
+    }
+
+    private static uint[] ReadIndicesAccessor(LoadContext ctx, int accIdx)
+    {
+        var a = GetAccessor(ctx, accIdx);
+        var res = new uint[a.Count];
+
+        if (a.ComponentType == 5125) // UNSIGNED_INT
+        {
+            int stride = a.ByteStride > 0 ? a.ByteStride : 4;
+            for (int i = 0; i < a.Count; i++)
+                res[i] = BitConverter.ToUInt32(a.Buffer, a.BaseOffset + i * stride);
+        }
+        else if (a.ComponentType == 5123) // UNSIGNED_SHORT
+        {
+            int stride = a.ByteStride > 0 ? a.ByteStride : 2;
+            for (int i = 0; i < a.Count; i++)
+                res[i] = BitConverter.ToUInt16(a.Buffer, a.BaseOffset + i * stride);
+        }
+        else if (a.ComponentType == 5121) // UNSIGNED_BYTE
+        {
+            int stride = a.ByteStride > 0 ? a.ByteStride : 1;
+            for (int i = 0; i < a.Count; i++)
+                res[i] = a.Buffer[a.BaseOffset + i * stride];
+        }
+
+        return res;
+    }
+
+    private static Vector3 ReadVec3(JsonElement elem)
+    {
+        var e = elem.EnumerateArray();
+        e.MoveNext(); float x = e.Current.GetSingle();
+        e.MoveNext(); float y = e.Current.GetSingle();
+        e.MoveNext(); float z = e.Current.GetSingle();
+        return new Vector3(x, y, z);
+    }
+
+    private static Quaternion ReadQuaternion(JsonElement elem)
+    {
+        var e = elem.EnumerateArray();
+        e.MoveNext(); float x = e.Current.GetSingle();
+        e.MoveNext(); float y = e.Current.GetSingle();
+        e.MoveNext(); float z = e.Current.GetSingle();
+        e.MoveNext(); float w = e.Current.GetSingle();
+        return new Quaternion(x, y, z, w);
+    }
+
+    private static string GetString(JsonElement elem, string prop, string fallback) =>
+        elem.TryGetProperty(prop, out var p) ? (p.GetString() ?? fallback) : fallback;
+
+    private static int GetInt(JsonElement elem, string prop, int fallback) =>
+        elem.TryGetProperty(prop, out var p) ? p.GetInt32() : fallback;
+
+    private static float GetFloat(JsonElement elem, string prop, float fallback) =>
+        elem.TryGetProperty(prop, out var p) ? p.GetSingle() : fallback;
+}

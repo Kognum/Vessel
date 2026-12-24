@@ -1,0 +1,202 @@
+using System.Numerics;
+using System.Text.Json;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.PixelFormats;
+using Vessel.Components;
+using Vessel.Servers.Graphics;
+
+namespace Vessel.Assets;
+
+public static partial class GltfReader
+{
+    private static MeshComponent? ReadMeshComponent(LoadContext ctx, int meshIdx)
+    {
+        if (meshIdx < 0 || meshIdx >= ctx.Meshes.Count)
+            return null;
+
+        var meshJson = ctx.Meshes[meshIdx];
+        var vertices = new List<MeshVertex>();
+        var indices = new List<uint>();
+        var groups = new List<CpuMesh.SubMeshGroup>();
+        var materials = new List<MaterialData>();
+        var materialSlots = new Dictionary<int, int>();
+
+        foreach (var prim in meshJson.GetProperty("primitives").EnumerateArray())
+        {
+            if (GetInt(prim, "mode", 4) != 4) // TRIANGLES only
+                continue;
+
+            var attrs = prim.GetProperty("attributes");
+            if (!attrs.TryGetProperty("POSITION", out var posProp))
+                continue;
+
+            var positions = ReadVec3Accessor(ctx, posProp.GetInt32());
+            var normals = attrs.TryGetProperty("NORMAL", out var norProp) ? ReadVec3Accessor(ctx, norProp.GetInt32()) : null;
+            var uvs = attrs.TryGetProperty("TEXCOORD_0", out var uvProp) ? ReadVec2Accessor(ctx, uvProp.GetInt32()) : null;
+
+            uint baseVertex = (uint)vertices.Count;
+            for (int i = 0; i < positions.Length; i++)
+            {
+                Vector3 n = normals != null && i < normals.Length ? normals[i] : Vector3.UnitY;
+                Vector2 uv = uvs != null && i < uvs.Length ? new Vector2(uvs[i].X, 1.0f - uvs[i].Y) : Vector2.Zero;
+                vertices.Add(new MeshVertex(positions[i], n, uv));
+            }
+
+            int startIdx = indices.Count;
+            if (prim.TryGetProperty("indices", out var idxProp))
+            {
+                uint[] primIndices = ReadIndicesAccessor(ctx, idxProp.GetInt32());
+                for (int i = 0; i < primIndices.Length; i++)
+                    indices.Add(baseVertex + primIndices[i]);
+            }
+            else
+            {
+                for (uint i = 0; i < (uint)positions.Length; i++)
+                    indices.Add(baseVertex + i);
+            }
+
+            if (normals == null)
+                GenerateNormals(vertices, indices, startIdx);
+
+            int matKey = ctx.OverrideMaterial.HasValue ? -2 : GetInt(prim, "material", -1);
+            if (!materialSlots.TryGetValue(matKey, out int matSlot))
+            {
+                MaterialData mat = ctx.OverrideMaterial
+                    ?? (matKey >= 0 && ctx.Materials.TryGetValue(matKey, out var found) ? found : new MaterialData());
+                matSlot = materials.Count;
+                materials.Add(mat);
+                materialSlots[matKey] = matSlot;
+            }
+
+            groups.Add(new CpuMesh.SubMeshGroup
+            {
+                StartIndex = startIdx,
+                IndexCount = indices.Count - startIdx,
+                MaterialIndex = matSlot
+            });
+        }
+
+        if (vertices.Count == 0 || indices.Count == 0)
+            return null;
+
+        var cpuMesh = new CpuMesh
+        {
+            Name = GetString(meshJson, "name", "GltfMesh"),
+            Vertices = vertices.ToArray(),
+            Indices = indices.ToArray()
+        };
+        cpuMesh.Groups.AddRange(groups);
+
+        return new MeshComponent
+        {
+            Mesh = cpuMesh,
+            Materials = materials.ToArray()
+        };
+    }
+
+    private static Dictionary<int, MaterialData> ReadMaterials(LoadContext ctx, JsonElement root)
+    {
+        var map = new Dictionary<int, MaterialData>();
+        if (ctx.OverrideMaterial.HasValue || !root.TryGetProperty("materials", out var matsElem))
+            return map;
+
+        int index = 0;
+        foreach (var matJson in matsElem.EnumerateArray())
+        {
+            var mat = new MaterialData
+            {
+                Name = GetString(matJson, "name", $"Mat_{index}"),
+                DoubleSided = matJson.TryGetProperty("doubleSided", out var ds) && ds.GetBoolean()
+            };
+
+            if (matJson.TryGetProperty("pbrMetallicRoughness", out var pbr))
+            {
+                if (pbr.TryGetProperty("baseColorFactor", out var bcf))
+                    mat.BaseColorLinear = ReadVec3(bcf);
+                mat.Roughness = GetFloat(pbr, "roughnessFactor", mat.Roughness);
+                mat.Metalic = GetFloat(pbr, "metallicFactor", mat.Metalic);
+
+                if (pbr.TryGetProperty("baseColorTexture", out var bct) && bct.TryGetProperty("index", out var ti))
+                    mat.DiffuseMap = DecodeTexture(ctx, ti.GetInt32());
+            }
+
+            map[index++] = mat;
+        }
+
+        return map;
+    }
+
+    private static CpuTexture? DecodeTexture(LoadContext ctx, int texIdx)
+    {
+        if (texIdx < 0 || texIdx >= ctx.TextureSources.Count)
+            return null;
+
+        int imgIdx = ctx.TextureSources[texIdx];
+        if (imgIdx < 0 || imgIdx >= ctx.Images.Count)
+            return null;
+
+        if (ctx.DecodedImages.TryGetValue(imgIdx, out var cached))
+            return cached;
+
+        var imgJson = ctx.Images[imgIdx];
+        byte[]? rawBytes = null;
+        string name = $"Image_{imgIdx}";
+
+        if (imgJson.TryGetProperty("uri", out var uriProp))
+        {
+            string uri = uriProp.GetString() ?? "";
+            name = uri;
+            rawBytes = ReadUriBytes(uri, ctx.BaseDir, allowMissing: true);
+        }
+        else if (imgJson.TryGetProperty("bufferView", out var bvProp))
+        {
+            var bv = ctx.BufferViews[bvProp.GetInt32()];
+            rawBytes = new byte[bv.ByteLength];
+            Buffer.BlockCopy(ctx.Buffers[bv.Buffer], bv.ByteOffset, rawBytes, 0, bv.ByteLength);
+        }
+
+        if (rawBytes == null)
+            return null;
+
+        using var ms = new MemoryStream(rawBytes);
+        byte[] rgba = DecodeImageRgba8(ms, out int w, out int h);
+
+        var texData = new CpuTexture
+        {
+            Name = name,
+            Width = w,
+            Height = h,
+            Rgba8Data = rgba
+        };
+        ctx.DecodedImages[imgIdx] = texData;
+        return texData;
+    }
+
+    private static byte[] DecodeImageRgba8(Stream stream, out int width, out int height)
+    {
+        using var image = Image.Load<Rgba32>(stream);
+        width = image.Width;
+        height = image.Height;
+
+        byte[] data = new byte[width * height * 4];
+        image.CopyPixelDataTo(data);
+        return data;
+    }
+
+    private static void GenerateNormals(List<MeshVertex> vertices, List<uint> indices, int startIndex)
+    {
+        for (int i = startIndex; i + 2 < indices.Count; i += 3)
+        {
+            int i0 = (int)indices[i];
+            int i1 = (int)indices[i + 1];
+            int i2 = (int)indices[i + 2];
+
+            Vector3 n = Vector3.Cross(vertices[i1].Position - vertices[i0].Position, vertices[i2].Position - vertices[i0].Position);
+            n = n.LengthSquared() > 1e-12f ? Vector3.Normalize(n) : Vector3.UnitY;
+
+            var v0 = vertices[i0]; v0.Normal = n; vertices[i0] = v0;
+            var v1 = vertices[i1]; v1.Normal = n; vertices[i1] = v1;
+            var v2 = vertices[i2]; v2.Normal = n; vertices[i2] = v2;
+        }
+    }
+}

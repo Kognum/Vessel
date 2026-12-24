@@ -45,7 +45,7 @@ public partial class World
     public void RemoveComponent<T>(Entity of) where T : struct =>
         GetPool<T>().RemoveComponent(of);
     
-    private void AddBoxedComponent(Entity to, object component)
+    internal void AddBoxedComponent(Entity to, object component)
     {
         var componentType = component.GetType();
         var pool = GetPool(componentType);
@@ -62,6 +62,7 @@ public interface IComponentPool
     bool HasComponent(Entity of);
     void RemoveComponent(Entity of);
     void AddBoxed(Entity to, object component);
+    void CopyTo(Entity source, IComponentPool destination, Entity target);
     internal void Bind(World world);
 }
 public class ComponentPool<T> : IComponentPool
@@ -94,13 +95,13 @@ public class ComponentPool<T> : IComponentPool
         {
             if (Dense[existingIndex] is ScriptComponent oldScript)
                 if (_world.IsReady)
-                    oldScript.OnSceneExit?.Invoke();
+                    oldScript.OnSceneExit?.Invoke(to);
 
             Dense[existingIndex] = component;
             
             if (Dense[existingIndex] is ScriptComponent newScript)
                 if (_world.IsReady)
-                    newScript.OnSceneEnter?.Invoke();
+                    newScript.OnSceneEnter?.Invoke(to);
             
             return;
         }
@@ -114,9 +115,33 @@ public class ComponentPool<T> : IComponentPool
         Count++;
 
         if (_world is { IsReady: true } && Dense[denseIndex] is ScriptComponent addedScript)
-            addedScript.OnSceneEnter?.Invoke();
+            addedScript.OnSceneEnter?.Invoke(to);
     }
     public void AddBoxed(Entity to, object component) => AddComponent((T)component, to);
+
+    public void CopyTo(Entity source, IComponentPool destination, Entity target)
+    {
+        if (!_sparse.TryGetValue(source, out int index)) return;
+
+        var copy = Dense[index];
+        if (copy is MeshComponent mesh)
+        {
+            mesh.GpuBuffers = null;
+            if (mesh.Materials.Length > 0)
+            {
+                var materials = new MaterialData[mesh.Materials.Length];
+                for (int i = 0; i < mesh.Materials.Length; i++)
+                {
+                    materials[i] = mesh.Materials[i];
+                    materials[i].GpuDiffuseTexture = null;
+                }
+                mesh.Materials = materials;
+            }
+            copy = (T)(object)mesh;
+        }
+
+        ((ComponentPool<T>)destination).AddComponent(in copy, target);
+    }
 
     private void EnsureDenseCapacity(int required)
     {
@@ -148,7 +173,7 @@ public class ComponentPool<T> : IComponentPool
             GraphicsServer.DisposeMeshResources(ref mesh);
         else if (Dense[indexToRemove] is ScriptComponent removedScript)
             if (_world.IsReady)
-                removedScript.OnSceneExit?.Invoke();
+                removedScript.OnSceneExit?.Invoke(of);
 
         int lastIndex = Count - 1;
 

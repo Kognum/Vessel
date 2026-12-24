@@ -12,10 +12,10 @@ public struct ScriptComponent
 {
     public ProcessMode ProcessMode = ProcessMode.WhenPlaying;
     
-    public Action? OnSceneEnter = null;
-    public Action? OnSceneExit = null;
-    public Action<double>? OnUpdate = null;
-    public Action<double>? OnPhysicsUpdate = null;
+    public Action<Entity>? OnSceneEnter = null;
+    public Action<Entity>? OnSceneExit = null;
+    public Action<Entity, double>? OnUpdate = null;
+    public Action<Entity, double>? OnPhysicsUpdate = null;
 
     public ScriptComponent() { }
 }

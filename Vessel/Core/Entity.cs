@@ -173,5 +173,79 @@ namespace Vessel.Core
 
             return null;
         }
+
+        public List<Entity> MergeFrom(World source, Entity? asChildOf = null)
+        {
+            var roots = new List<Entity>();
+            if (ReferenceEquals(source, this) || source.AliveEntities.Count == 0)
+                return roots;
+
+            var idMap = new Dictionary<Entity, Entity>(source.AliveEntities.Count);
+            foreach (var oldEntity in source.AliveEntities)
+                idMap[oldEntity] = AddRawEntity();
+
+            IComponentPool? scriptPool = null;
+            foreach (var srcPool in source._componentPools.Values)
+            {
+                if (srcPool.ComponentType == typeof(ScriptComponent))
+                {
+                    scriptPool = srcPool;
+                    continue;
+                }
+
+                var dstPool = GetPool(srcPool.ComponentType);
+                for (int i = 0; i < srcPool.Count; i++)
+                {
+                    Entity oldEntity = srcPool.DenseEntities[i];
+                    srcPool.CopyTo(oldEntity, dstPool, idMap[oldEntity]);
+                }
+            }
+
+            bool attachToParent = asChildOf.HasValue && IsAlive(asChildOf.Value) && HasComponent<HierarchyComponent>(asChildOf.Value);
+
+            foreach (var (_, newEntity) in idMap)
+            {
+                if (!HasComponent<HierarchyComponent>(newEntity))
+                    continue;
+
+                ref var hierarchy = ref GetComponent<HierarchyComponent>(newEntity);
+                bool isRoot = hierarchy.Parent == 0 || !idMap.ContainsKey(hierarchy.Parent);
+
+                hierarchy.FirstChild = hierarchy.FirstChild != 0 && idMap.TryGetValue(hierarchy.FirstChild, out var fc) ? fc : 0;
+                hierarchy.NextSibling = hierarchy.NextSibling != 0 && idMap.TryGetValue(hierarchy.NextSibling, out var ns) ? ns : 0;
+
+                if (isRoot)
+                {
+                    roots.Add(newEntity);
+                    if (attachToParent)
+                    {
+                        ref var parentHierarchy = ref GetComponent<HierarchyComponent>(asChildOf!.Value);
+                        hierarchy.Parent = asChildOf.Value;
+                        hierarchy.NextSibling = parentHierarchy.FirstChild;
+                        parentHierarchy.FirstChild = newEntity;
+                    }
+                    else
+                    {
+                        hierarchy.Parent = 0;
+                    }
+                }
+                else
+                {
+                    hierarchy.Parent = idMap[hierarchy.Parent];
+                }
+            }
+
+            if (scriptPool != null)
+            {
+                var dstScriptPool = GetPool<ScriptComponent>();
+                for (int i = 0; i < scriptPool.Count; i++)
+                {
+                    Entity oldEntity = scriptPool.DenseEntities[i];
+                    scriptPool.CopyTo(oldEntity, dstScriptPool, idMap[oldEntity]);
+                }
+            }
+
+            return roots;
+        }
     }
 }
