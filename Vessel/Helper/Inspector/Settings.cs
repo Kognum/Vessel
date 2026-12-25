@@ -28,7 +28,7 @@ public static unsafe partial class Inspector
             
             DrawEngineSettings();
             DrawWorldSettings();
-            DrawEnvironmentSetuse reflections tings();
+            DrawEnvironmentSettings();
         }
         ImGui.End();
     }
