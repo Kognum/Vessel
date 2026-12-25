@@ -26,7 +26,7 @@ public struct Environment
     public AmbientLightSource AmbientLightSource = AmbientLightSource.Background;
     public Vector3 AmbientLightColor = Helper.Color.Black;
 
-    public Tonemapping Tonemapping = Tonemapping.Reinhard;
+    public Tonemapping Tonemapping = Tonemapping.AgX;
     public float TonemappingExposure = 1.0f;
     
     // TODO fog, dof, bloom, gi, cc, aa, sss

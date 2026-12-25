@@ -119,8 +119,6 @@ public static partial class GltfReader
                 int mrTexIdx = pbr.TryGetProperty("metallicRoughnessTexture", out var mrt) && mrt.TryGetProperty("index", out var mrti)
                     ? mrti.GetInt32()
                     : -1;
-                // Per glTF 2.0 spec, omitted metallicFactor defaults to 1.0; only default to 1.0 when a map is bound
-                // so materials without a metallicRoughnessTexture retain MaterialData's 0.0 dielectric default.
                 mat.Metallic = GetFloat(pbr, "metallicFactor", mrTexIdx >= 0 ? 1.0f : mat.Metallic);
 
                 if (pbr.TryGetProperty("baseColorTexture", out var bct) && bct.TryGetProperty("index", out var ti))

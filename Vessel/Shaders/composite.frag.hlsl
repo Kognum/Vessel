@@ -209,6 +209,7 @@ float3 agxToneMapping(float3 color) {
     color = (color - minEv) / (maxEv - minEv);
     color = agxDefaultContrastApprox(color);
     color = mul(agxOutsetMat, color);
+    color = pow(max(color, 0.0), 2.2);
     return saturate(color);
 }
 

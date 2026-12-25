@@ -33,8 +33,6 @@ GltfReader.Presets.Environments.Add("default", new Environment
 {
     BackgroundTexture = ExrReader.Load(skybox),
     AmbientLightSource = AmbientLightSource.Sky,
-    Tonemapping = Tonemapping.AgX,
-    TonemappingExposure = .75f,
 });
 
 // Setup Camera

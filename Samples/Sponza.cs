@@ -37,8 +37,6 @@ var world = GltfReader.Load(sponza);
 string skybox = Path.Combine(entryPointDir, "Resources", "skybox.exr");
 world.Environment.BackgroundTexture = ExrReader.Load(skybox);
 world.Environment.AmbientLightSource = AmbientLightSource.Sky;
-world.Environment.Tonemapping = Tonemapping.AgX;
-world.Environment.TonemappingExposure = .75f;
 
 // Create Camera
 world.AddEntity(
