@@ -213,10 +213,10 @@ public static partial class GraphicsServer
         SDL.DrawGPUIndexedPrimitives(pass, (uint)indexCount, 1, (uint)startIndex, 0, 0);
     }
 
-    private static void ExecuteDirectionalShadows(IntPtr command, in CameraComponent camera, bool castShadow, Vector3 lightDirToSource)
+    private static void ExecuteDirectionalShadows(in Frame frame)
     {
-        if (castShadow)
-            UpdateCascades(in camera, lightDirToSource);
+        if (frame.CsmEnabled)
+            UpdateCascades(in frame.Camera, frame.CsmLightDir);
 
         var pool = Game.CurrentWorld.GetPool<MeshComponent>();
 
@@ -232,17 +232,17 @@ public static partial class GraphicsServer
                 StencilLoadOp = SDL.GPULoadOp.DontCare,
                 StencilStoreOp = SDL.GPUStoreOp.DontCare
             };
-            var pass = Assert.SdlPointer(SDL.BeginGPURenderPass(command, IntPtr.Zero, 0, in depth));
+            var pass = Assert.SdlPointer(SDL.BeginGPURenderPass(frame.Command, IntPtr.Zero, 0, in depth));
             SDL.BindGPUGraphicsPipeline(pass, _shadowPipeline);
 
-            if (castShadow)
-                RenderShadowCasters(pass, command, _cascadeViewProj[c], pool);
+            if (frame.CsmEnabled)
+                RenderShadowCasters(pass, frame.Command, _cascadeViewProj[c], pool);
 
             SDL.EndGPURenderPass(pass);
         }
     }
 
-    private static void ExecuteSpotShadows(IntPtr command, int activeCount)
+    private static void ExecuteSpotShadows(in Frame frame)
     {
         var pool = Game.CurrentWorld.GetPool<MeshComponent>();
 
@@ -258,11 +258,11 @@ public static partial class GraphicsServer
                 StencilLoadOp = SDL.GPULoadOp.DontCare,
                 StencilStoreOp = SDL.GPUStoreOp.DontCare
             };
-            var pass = Assert.SdlPointer(SDL.BeginGPURenderPass(command, IntPtr.Zero, 0, in depth));
+            var pass = Assert.SdlPointer(SDL.BeginGPURenderPass(frame.Command, IntPtr.Zero, 0, in depth));
             SDL.BindGPUGraphicsPipeline(pass, _shadowPipeline);
 
-            if (s < activeCount)
-                RenderShadowCasters(pass, command, _spotShadowMatrices[s], pool);
+            if (s < frame.SpotShadowCount)
+                RenderShadowCasters(pass, frame.Command, _spotShadowMatrices[s], pool);
 
             SDL.EndGPURenderPass(pass);
         }

@@ -23,6 +23,7 @@ public sealed class GpuTexture : IDisposable
     public int Width { get; }
     public int Height { get; }
     public int DepthOrArrayLayers { get; }
+    public SDL.GPUTextureFormat Format { get; }
     
     public GpuTexture(
         GraphicsContext ctx, 
@@ -32,7 +33,7 @@ public sealed class GpuTexture : IDisposable
         SDL.GPUFilter filter = SDL.GPUFilter.Nearest, SDL.GPUSamplerAddressMode addressMode = SDL.GPUSamplerAddressMode.ClampToEdge, 
         string label = "", bool array = false)
     {
-        _ctx = ctx; Width = width; Height = height; DepthOrArrayLayers = depthOrArrayLayers;
+        _ctx = ctx; Width = width; Height = height; DepthOrArrayLayers = depthOrArrayLayers; Format = format;
         
         var info = new SDL.GPUTextureCreateInfo { 
             Type = array ? 

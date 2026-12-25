@@ -59,6 +59,7 @@ public static partial class GraphicsServer
         bool depth,
         bool mesh = true,
         bool cull = false,
+        bool blend = false,
         uint vertexUniforms = 1u,
         uint fragmentSamplers = 1u,
         uint fragmentUniforms = 1u)
@@ -102,6 +103,21 @@ public static partial class GraphicsServer
             for (int i = 0; i < colors.Length; i++)
             {
                 targets[i].Format = colors[i];
+                if (blend)
+                {
+                    targets[i].BlendState = new SDL.GPUColorTargetBlendState
+                    {
+                        EnableBlend = true,
+                        SrcColorBlendFactor = SDL.GPUBlendFactor.SrcAlpha,
+                        DstColorBlendFactor = SDL.GPUBlendFactor.OneMinusSrcAlpha,
+                        ColorBlendOp = SDL.GPUBlendOp.Add,
+                        SrcAlphaBlendFactor = SDL.GPUBlendFactor.One,
+                        DstAlphaBlendFactor = SDL.GPUBlendFactor.OneMinusSrcAlpha,
+                        AlphaBlendOp = SDL.GPUBlendOp.Add,
+                        ColorWriteMask = SDL.GPUColorComponentFlags.R | SDL.GPUColorComponentFlags.G |
+                                         SDL.GPUColorComponentFlags.B | SDL.GPUColorComponentFlags.A
+                    };
+                }
             }
 
             fixed (SDL.GPUColorTargetDescription* target = targets)
@@ -152,10 +168,10 @@ public static partial class GraphicsServer
         }
     }
 
-    private static unsafe void PushVertex<T>(IntPtr command, T value) where T : unmanaged => 
-        SDL.PushGPUVertexUniformData(command, 0, (IntPtr)(&value), (uint)sizeof(T));
-    private static unsafe void PushFragment<T>(IntPtr command, T value) where T : unmanaged => 
-        SDL.PushGPUFragmentUniformData(command, 0, (IntPtr)(&value), (uint)sizeof(T));
+    private static unsafe void PushVertex<T>(IntPtr command, T value, uint slot = 0) where T : unmanaged => 
+        SDL.PushGPUVertexUniformData(command, slot, (IntPtr)(&value), (uint)sizeof(T));
+    private static unsafe void PushFragment<T>(IntPtr command, T value, uint slot = 0) where T : unmanaged => 
+        SDL.PushGPUFragmentUniformData(command, slot, (IntPtr)(&value), (uint)sizeof(T));
 
     private static void BindMesh(IntPtr pass, GpuMesh mesh)
     {
