@@ -47,15 +47,26 @@ public static partial class GraphicsServer
         }
     }
 
-    private static unsafe IntPtr CreateShaderPipeline(string vertex, string? fragment, SDL.GPUTextureFormat[] colors, bool depth, bool mesh = true, bool cull = false)
+    private static readonly SDL.GPUBufferBinding[] _singleVertexBinding = new SDL.GPUBufferBinding[1];
+    private static readonly SDL.GPUTextureSamplerBinding[] _singleSamplerBinding = new SDL.GPUTextureSamplerBinding[1];
+    private static readonly SDL.GPUTextureSamplerBinding[] _compositeSamplers = new SDL.GPUTextureSamplerBinding[6];
+
+    private static unsafe IntPtr CreateShaderPipeline(
+        string vertex,
+        string? fragment,
+        SDL.GPUTextureFormat[] colors,
+        bool depth,
+        bool mesh = true,
+        bool cull = false,
+        uint vertexUniforms = 1u,
+        uint fragmentSamplers = 1u,
+        uint fragmentUniforms = 1u)
     {
-        var vertexShader = LoadShader(vertex, SDL.GPUShaderStage.Vertex, 0, mesh ? 1u : 0u);
+        var vertexShader = LoadShader(vertex, SDL.GPUShaderStage.Vertex, 0, vertexUniforms);
         IntPtr fragmentShader = IntPtr.Zero;
         try
         {
-            uint samplerCount = mesh ? 1u : 6u;
-            uint uniformCount = 1u;
-            fragmentShader = LoadShader(fragment ?? "shadow.frag", SDL.GPUShaderStage.Fragment, samplerCount, uniformCount);
+            fragmentShader = LoadShader(fragment ?? "shadow.frag", SDL.GPUShaderStage.Fragment, fragmentSamplers, fragmentUniforms);
 
             var vertexBuffer = new SDL.GPUVertexBufferDescription
             {
@@ -147,7 +158,8 @@ public static partial class GraphicsServer
 
     private static void BindMesh(IntPtr pass, GpuMesh mesh)
     {
-        SDL.BindGPUVertexBuffers(pass, 0, new[] { new SDL.GPUBufferBinding { Buffer = mesh.VertexBuffer.Handle } }, 1);
+        _singleVertexBinding[0] = new SDL.GPUBufferBinding { Buffer = mesh.VertexBuffer.Handle };
+        SDL.BindGPUVertexBuffers(pass, 0, _singleVertexBinding, 1);
         var index = new SDL.GPUBufferBinding { Buffer = mesh.IndexBuffer.Handle };
         SDL.BindGPUIndexBuffer(pass, in index, SDL.GPUIndexElementSize.IndexElementSize32Bit);
     }

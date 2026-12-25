@@ -25,6 +25,8 @@ public static unsafe partial class Inspector
     private static IntPtr _indexTransferBuffer;
     private static uint _indexBufferSize;
 
+    private static bool _textInputActive;
+
     public static bool IsVisible = true;
     public static SDL.Keycode ToggleKey = SDL.Keycode.Apostrophe; 
 
@@ -54,6 +56,7 @@ public static unsafe partial class Inspector
     {
         if (_ctx != null)
         {
+            StopTextInput();
             SDL.WaitForGPUIdle(_ctx.Device);
 
             ReleaseBuffer(ref _vertexBuffer);
@@ -204,10 +207,15 @@ public static unsafe partial class Inspector
         if (eventType == SDL.EventType.KeyDown && e.Key.Key == ToggleKey)
         {
             if (e.Key.Mod == SDL.Keymod.LShift)
+            {
                 Input.MouseCaptured = !Input.MouseCaptured;
+            }
             else
+            {
                 IsVisible = !IsVisible;
-            
+                if (!IsVisible) StopTextInput();
+            }
+
             return;
         }
 
@@ -236,8 +244,182 @@ public static unsafe partial class Inspector
             case SDL.EventType.MouseWheel:
                 io.AddMouseWheelEvent(e.Wheel.X, e.Wheel.Y);
                 break;
+            case SDL.EventType.KeyDown:
+            case SDL.EventType.KeyUp:
+                UpdateKeyModifiers(io, e.Key.Mod);
+                var key = MapKeycodeToImGuiKey(e.Key.Key);
+                if (key != ImGuiKey.None)
+                    io.AddKeyEvent(key, eventType == SDL.EventType.KeyDown);
+                break;
+            case SDL.EventType.TextInput:
+                if (e.Text.Text != IntPtr.Zero)
+                    ImGuiNative.ImGuiIO_AddInputCharactersUTF8(io.NativePtr, (byte*)e.Text.Text);
+                break;
+            case SDL.EventType.WindowFocusGained:
+                io.AddFocusEvent(true);
+                break;
+            case SDL.EventType.WindowFocusLost:
+                io.AddFocusEvent(false);
+                break;
         }
     }
+
+    private static void UpdateTextInput(ImGuiIOPtr io)
+    {
+        if (_ctx == null)
+            return;
+
+        if (io.WantTextInput && !_textInputActive)
+        {
+            SDL.StartTextInput(_ctx.Window);
+            _textInputActive = true;
+        }
+        else if (!io.WantTextInput && _textInputActive)
+        {
+            StopTextInput();
+        }
+    }
+
+    private static void StopTextInput()
+    {
+        if (_ctx != null && _textInputActive)
+        {
+            SDL.StopTextInput(_ctx.Window);
+            _textInputActive = false;
+        }
+    }
+
+    private static void UpdateKeyModifiers(ImGuiIOPtr io, SDL.Keymod mod)
+    {
+        io.AddKeyEvent(ImGuiKey.ModCtrl, (mod & SDL.Keymod.Ctrl) != 0);
+        io.AddKeyEvent(ImGuiKey.ModShift, (mod & SDL.Keymod.Shift) != 0);
+        io.AddKeyEvent(ImGuiKey.ModAlt, (mod & SDL.Keymod.Alt) != 0);
+        io.AddKeyEvent(ImGuiKey.ModSuper, (mod & SDL.Keymod.GUI) != 0);
+    }
+
+    private static ImGuiKey MapKeycodeToImGuiKey(SDL.Keycode key) => key switch
+    {
+        SDL.Keycode.Tab => ImGuiKey.Tab,
+        SDL.Keycode.Left => ImGuiKey.LeftArrow,
+        SDL.Keycode.Right => ImGuiKey.RightArrow,
+        SDL.Keycode.Up => ImGuiKey.UpArrow,
+        SDL.Keycode.Down => ImGuiKey.DownArrow,
+        SDL.Keycode.Pageup => ImGuiKey.PageUp,
+        SDL.Keycode.Pagedown => ImGuiKey.PageDown,
+        SDL.Keycode.Home => ImGuiKey.Home,
+        SDL.Keycode.End => ImGuiKey.End,
+        SDL.Keycode.Insert => ImGuiKey.Insert,
+        SDL.Keycode.Delete => ImGuiKey.Delete,
+        SDL.Keycode.Backspace => ImGuiKey.Backspace,
+        SDL.Keycode.Space => ImGuiKey.Space,
+        SDL.Keycode.Return => ImGuiKey.Enter,
+        SDL.Keycode.Escape => ImGuiKey.Escape,
+        SDL.Keycode.Apostrophe => ImGuiKey.Apostrophe,
+        SDL.Keycode.Comma => ImGuiKey.Comma,
+        SDL.Keycode.Minus => ImGuiKey.Minus,
+        SDL.Keycode.Period => ImGuiKey.Period,
+        SDL.Keycode.Slash => ImGuiKey.Slash,
+        SDL.Keycode.Semicolon => ImGuiKey.Semicolon,
+        SDL.Keycode.Equals => ImGuiKey.Equal,
+        SDL.Keycode.LeftBracket => ImGuiKey.LeftBracket,
+        SDL.Keycode.Backslash => ImGuiKey.Backslash,
+        SDL.Keycode.RightBracket => ImGuiKey.RightBracket,
+        SDL.Keycode.Grave => ImGuiKey.GraveAccent,
+        SDL.Keycode.Capslock => ImGuiKey.CapsLock,
+        SDL.Keycode.ScrollLock => ImGuiKey.ScrollLock,
+        SDL.Keycode.NumLockClear => ImGuiKey.NumLock,
+        SDL.Keycode.PrintScreen => ImGuiKey.PrintScreen,
+        SDL.Keycode.Pause => ImGuiKey.Pause,
+        SDL.Keycode.Kp0 => ImGuiKey.Keypad0,
+        SDL.Keycode.Kp1 => ImGuiKey.Keypad1,
+        SDL.Keycode.Kp2 => ImGuiKey.Keypad2,
+        SDL.Keycode.Kp3 => ImGuiKey.Keypad3,
+        SDL.Keycode.Kp4 => ImGuiKey.Keypad4,
+        SDL.Keycode.Kp5 => ImGuiKey.Keypad5,
+        SDL.Keycode.Kp6 => ImGuiKey.Keypad6,
+        SDL.Keycode.Kp7 => ImGuiKey.Keypad7,
+        SDL.Keycode.Kp8 => ImGuiKey.Keypad8,
+        SDL.Keycode.Kp9 => ImGuiKey.Keypad9,
+        SDL.Keycode.KpPeriod => ImGuiKey.KeypadDecimal,
+        SDL.Keycode.KpDivide => ImGuiKey.KeypadDivide,
+        SDL.Keycode.KpMultiply => ImGuiKey.KeypadMultiply,
+        SDL.Keycode.KpMinus => ImGuiKey.KeypadSubtract,
+        SDL.Keycode.KpPlus => ImGuiKey.KeypadAdd,
+        SDL.Keycode.KpEnter => ImGuiKey.KeypadEnter,
+        SDL.Keycode.KpEquals => ImGuiKey.KeypadEqual,
+        SDL.Keycode.LCtrl => ImGuiKey.LeftCtrl,
+        SDL.Keycode.LShift => ImGuiKey.LeftShift,
+        SDL.Keycode.LAlt => ImGuiKey.LeftAlt,
+        SDL.Keycode.LGUI => ImGuiKey.LeftSuper,
+        SDL.Keycode.RCtrl => ImGuiKey.RightCtrl,
+        SDL.Keycode.RShift => ImGuiKey.RightShift,
+        SDL.Keycode.RAlt => ImGuiKey.RightAlt,
+        SDL.Keycode.RGUI => ImGuiKey.RightSuper,
+        SDL.Keycode.Application => ImGuiKey.Menu,
+        SDL.Keycode.Alpha0 => ImGuiKey._0,
+        SDL.Keycode.Alpha1 => ImGuiKey._1,
+        SDL.Keycode.Alpha2 => ImGuiKey._2,
+        SDL.Keycode.Alpha3 => ImGuiKey._3,
+        SDL.Keycode.Alpha4 => ImGuiKey._4,
+        SDL.Keycode.Alpha5 => ImGuiKey._5,
+        SDL.Keycode.Alpha6 => ImGuiKey._6,
+        SDL.Keycode.Alpha7 => ImGuiKey._7,
+        SDL.Keycode.Alpha8 => ImGuiKey._8,
+        SDL.Keycode.Alpha9 => ImGuiKey._9,
+        SDL.Keycode.A => ImGuiKey.A,
+        SDL.Keycode.B => ImGuiKey.B,
+        SDL.Keycode.C => ImGuiKey.C,
+        SDL.Keycode.D => ImGuiKey.D,
+        SDL.Keycode.E => ImGuiKey.E,
+        SDL.Keycode.F => ImGuiKey.F,
+        SDL.Keycode.G => ImGuiKey.G,
+        SDL.Keycode.H => ImGuiKey.H,
+        SDL.Keycode.I => ImGuiKey.I,
+        SDL.Keycode.J => ImGuiKey.J,
+        SDL.Keycode.K => ImGuiKey.K,
+        SDL.Keycode.L => ImGuiKey.L,
+        SDL.Keycode.M => ImGuiKey.M,
+        SDL.Keycode.N => ImGuiKey.N,
+        SDL.Keycode.O => ImGuiKey.O,
+        SDL.Keycode.P => ImGuiKey.P,
+        SDL.Keycode.Q => ImGuiKey.Q,
+        SDL.Keycode.R => ImGuiKey.R,
+        SDL.Keycode.S => ImGuiKey.S,
+        SDL.Keycode.T => ImGuiKey.T,
+        SDL.Keycode.U => ImGuiKey.U,
+        SDL.Keycode.V => ImGuiKey.V,
+        SDL.Keycode.W => ImGuiKey.W,
+        SDL.Keycode.X => ImGuiKey.X,
+        SDL.Keycode.Y => ImGuiKey.Y,
+        SDL.Keycode.Z => ImGuiKey.Z,
+        SDL.Keycode.F1 => ImGuiKey.F1,
+        SDL.Keycode.F2 => ImGuiKey.F2,
+        SDL.Keycode.F3 => ImGuiKey.F3,
+        SDL.Keycode.F4 => ImGuiKey.F4,
+        SDL.Keycode.F5 => ImGuiKey.F5,
+        SDL.Keycode.F6 => ImGuiKey.F6,
+        SDL.Keycode.F7 => ImGuiKey.F7,
+        SDL.Keycode.F8 => ImGuiKey.F8,
+        SDL.Keycode.F9 => ImGuiKey.F9,
+        SDL.Keycode.F10 => ImGuiKey.F10,
+        SDL.Keycode.F11 => ImGuiKey.F11,
+        SDL.Keycode.F12 => ImGuiKey.F12,
+        SDL.Keycode.F13 => ImGuiKey.F13,
+        SDL.Keycode.F14 => ImGuiKey.F14,
+        SDL.Keycode.F15 => ImGuiKey.F15,
+        SDL.Keycode.F16 => ImGuiKey.F16,
+        SDL.Keycode.F17 => ImGuiKey.F17,
+        SDL.Keycode.F18 => ImGuiKey.F18,
+        SDL.Keycode.F19 => ImGuiKey.F19,
+        SDL.Keycode.F20 => ImGuiKey.F20,
+        SDL.Keycode.F21 => ImGuiKey.F21,
+        SDL.Keycode.F22 => ImGuiKey.F22,
+        SDL.Keycode.F23 => ImGuiKey.F23,
+        SDL.Keycode.F24 => ImGuiKey.F24,
+        SDL.Keycode.AcBack => ImGuiKey.AppBack,
+        SDL.Keycode.AcForward => ImGuiKey.AppForward,
+        _ => ImGuiKey.None
+    };
 
     internal static void Render(IntPtr command, IntPtr swapchain, int width, int height)
     {
@@ -253,6 +435,7 @@ public static unsafe partial class Inspector
         ImGui.NewFrame();
         Draw(io);
         ImGui.Render();
+        UpdateTextInput(io);
 
         var drawData = ImGui.GetDrawData();
         if (drawData.CmdListsCount == 0 || drawData.TotalVtxCount == 0 || drawData.TotalIdxCount == 0)

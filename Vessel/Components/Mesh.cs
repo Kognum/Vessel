@@ -24,7 +24,7 @@ public struct MaterialData
     
     public Vector3 BaseColorLinear = Vector3.One;
     public float Roughness = 1.0f;
-    public float Metalic = 0.0f;
+    public float Metallic = 0.0f;
     public float Specular = 0.5f;
 
     public bool DoubleSided = false;

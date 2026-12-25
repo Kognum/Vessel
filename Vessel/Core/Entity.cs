@@ -49,20 +49,44 @@ namespace Vessel.Core
 
             if (withChildren != null)
                 foreach (var child in withChildren)
-                    if (child != entity && IsAlive(child) && HasComponent<HierarchyComponent>(child))
-                    {
-                        if (GetComponent<HierarchyComponent>(child).Parent == entity)
-                            continue;
-
-                        UnlinkFromParent(child);
-                        ref var childHierarchy = ref GetComponent<HierarchyComponent>(child);
-                        ref var currentHierarchy = ref GetComponent<HierarchyComponent>(entity);
-                        childHierarchy.Parent = entity;
-                        childHierarchy.NextSibling = currentHierarchy.FirstChild;
-                        currentHierarchy.FirstChild = child;
-                    }
+                    SetParent(child, entity);
 
             return entity;
+        }
+
+        public void SetParent(Entity child, Entity parent)
+        {
+            if (child == parent || !IsAlive(child) || !HasComponent<HierarchyComponent>(child))
+                return;
+
+            if (parent != 0)
+            {
+                if (!IsAlive(parent) || !HasComponent<HierarchyComponent>(parent))
+                    return;
+
+                // Prevent parenting an entity to one of its own descendants.
+                Entity cursor = parent;
+                while (cursor != 0 && IsAlive(cursor) && HasComponent<HierarchyComponent>(cursor))
+                {
+                    if (cursor == child)
+                        return;
+                    cursor = GetComponent<HierarchyComponent>(cursor).Parent;
+                }
+            }
+
+            if (GetComponent<HierarchyComponent>(child).Parent == parent)
+                return;
+
+            UnlinkFromParent(child);
+
+            if (parent != 0)
+            {
+                ref var childHierarchy = ref GetComponent<HierarchyComponent>(child);
+                ref var parentHierarchy = ref GetComponent<HierarchyComponent>(parent);
+                childHierarchy.Parent = parent;
+                childHierarchy.NextSibling = parentHierarchy.FirstChild;
+                parentHierarchy.FirstChild = child;
+            }
         }
 
         public void RemoveEntity(Entity entity, bool destroyChildren = true)

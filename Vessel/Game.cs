@@ -24,6 +24,7 @@ public static partial class Game
             DeinitializeWorldScripts();
             if (_engineReady && field != value) GraphicsServer.DisposeWorldResources(field);
             field = value;
+            if (_engineReady) CurrentWorld.RunSystems(CallbackType.Startup);
             InitializeWorldScripts();
         }
     } = new ();
@@ -82,7 +83,7 @@ public static partial class Game
                 SDL.MessageBoxFlags.Error,
                 "ERROR: An Exception Occurred",
                 $"{e.Message}\n\nCheck \"{path}\" for more details.",
-                _window
+                Window
             );
             
             _shouldQuit = true;

@@ -33,7 +33,7 @@
     </Target>
 
     <Target Name="CleanShaders" AfterTargets="Clean">
-        <RemoveDir Directories="$(MSBuildProjectDirectory)/Resources/Shaders/Compiled" />
+        <RemoveDir Directories="$(MSBuildProjectDirectory)/Shaders/Compiled" />
     </Target>
     
 </Project>

@@ -208,7 +208,8 @@ public static partial class GraphicsServer
         };
         PushVertex(command, uniforms);
         PushFragment(command, uniforms);
-        SDL.BindGPUFragmentSamplers(pass, 0, [(material.GpuDiffuseTexture ?? _white).Binding], 1);
+        _singleSamplerBinding[0] = (material.GpuDiffuseTexture ?? _white).Binding;
+        SDL.BindGPUFragmentSamplers(pass, 0, _singleSamplerBinding, 1);
         SDL.DrawGPUIndexedPrimitives(pass, (uint)indexCount, 1, (uint)startIndex, 0, 0);
     }
 

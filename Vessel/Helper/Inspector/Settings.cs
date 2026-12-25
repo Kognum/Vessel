@@ -20,19 +20,22 @@ public static unsafe partial class Inspector
 
         ImGui.SetNextWindowPos(new Vector2(1008f, 30f), ImGuiCond.FirstUseEver);
         ImGui.SetNextWindowSize(new Vector2(260f, 200f), ImGuiCond.FirstUseEver);
-
+        
         if (ImGui.Begin("Settings", ref _showSettings))
         {
+            ImGui.Text("NOTE: Everything here is read-only (!!!)");
+            ImGui.Separator();
+            
             DrawEngineSettings();
             DrawWorldSettings();
-            // DrawEnvironmentSettings();
+            DrawEnvironmentSetuse reflections tings();
         }
         ImGui.End();
     }
 
     private static void DrawEngineSettings()
     {
-        if (!ImGui.CollapsingHeader("Engine", ImGuiTreeNodeFlags.DefaultOpen))
+        if (!ImGui.CollapsingHeader("Engine", ImGuiTreeNodeFlags.None))
             return;
 
         if (ImGui.DragInt("Target FPS", ref Game.TargetFps, 1f, 0, 1000))
@@ -57,7 +60,6 @@ public static unsafe partial class Inspector
         ImGui.TextDisabled($"Entities: {world.AliveEntities.Count} | Pools: {world.GetPoolCount}");
     }
 
-    /* //TODO finish env first
     private static void DrawEnvironmentSettings()
     {
         if (!ImGui.CollapsingHeader("Environment", ImGuiTreeNodeFlags.DefaultOpen))
@@ -81,7 +83,6 @@ public static unsafe partial class Inspector
         if (ImGui.DragFloat("Exposure", ref env.TonemappingExposure, 0.05f, 0f, 10f))
             env.TonemappingExposure = Math.Max(0f, env.TonemappingExposure);
     }
-    */
 }
 
 #endif

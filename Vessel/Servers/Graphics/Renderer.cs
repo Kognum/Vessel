@@ -93,7 +93,8 @@ public static partial class GraphicsServer
         _compositePipeline = CreateShaderPipeline(
             "composite.vert", "composite.frag",
             [swapchainFormat],
-            false, mesh: false);
+            false, mesh: false,
+            vertexUniforms: 0u, fragmentSamplers: 6u, fragmentUniforms: 1u);
 
         InitializeShadows();
 
@@ -313,12 +314,13 @@ public static partial class GraphicsServer
             BaseColor = new Vector4(material.BaseColorLinear, 1f),
             HasTexture = material.GpuDiffuseTexture != null ? 1u : 0u,
             Roughness = material.Roughness,
-            Metalness = material.Metalic,
+            Metalness = material.Metallic,
             Specular = material.Specular
         };
         PushVertex(command, uniforms);
         PushFragment(command, uniforms);
-        SDL.BindGPUFragmentSamplers(pass, 0, [(material.GpuDiffuseTexture ?? _white).Binding], 1);
+        _singleSamplerBinding[0] = (material.GpuDiffuseTexture ?? _white).Binding;
+        SDL.BindGPUFragmentSamplers(pass, 0, _singleSamplerBinding, 1);
         SDL.DrawGPUIndexedPrimitives(pass, (uint)indexCount, 1, (uint)startIndex, 0, 0);
     }
 
@@ -363,16 +365,13 @@ public static partial class GraphicsServer
 
         PushFragment(command, uniforms);
 
-        var samplers = new[]
-        {
-            _depth!.Binding,
-            _normal!.Binding,
-            _albedo!.Binding,
-            _directionalShadowMapArray.Binding,
-            (_gpuEnvironmentTexture ?? _white).Binding,
-            _spotShadowMapArray.Binding
-        };
-        SDL.BindGPUFragmentSamplers(pass, 0, samplers, (uint)samplers.Length);
+        _compositeSamplers[0] = _depth!.Binding;
+        _compositeSamplers[1] = _normal!.Binding;
+        _compositeSamplers[2] = _albedo!.Binding;
+        _compositeSamplers[3] = _directionalShadowMapArray.Binding;
+        _compositeSamplers[4] = (_gpuEnvironmentTexture ?? _white).Binding;
+        _compositeSamplers[5] = _spotShadowMapArray.Binding;
+        SDL.BindGPUFragmentSamplers(pass, 0, _compositeSamplers, (uint)_compositeSamplers.Length);
         SDL.DrawGPUPrimitives(pass, 3, 1, 0, 0);
         SDL.EndGPURenderPass(pass);
     }

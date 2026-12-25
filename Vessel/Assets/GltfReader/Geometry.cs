@@ -113,7 +113,7 @@ public static partial class GltfReader
                 if (pbr.TryGetProperty("baseColorFactor", out var bcf))
                     mat.BaseColorLinear = ReadVec3(bcf);
                 mat.Roughness = GetFloat(pbr, "roughnessFactor", mat.Roughness);
-                mat.Metalic = GetFloat(pbr, "metallicFactor", mat.Metalic);
+                mat.Metallic = GetFloat(pbr, "metallicFactor", mat.Metallic);
 
                 if (pbr.TryGetProperty("baseColorTexture", out var bct) && bct.TryGetProperty("index", out var ti))
                     mat.DiffuseMap = DecodeTexture(ctx, ti.GetInt32());
