@@ -108,6 +108,8 @@ public static partial class GraphicsServer
 
         _gpuEnvironmentTexture?.Dispose();
         _gpuEnvironmentTexture = null;
+        _gpuEnvironmentPrefiltered?.Dispose();
+        _gpuEnvironmentPrefiltered = null;
         _cachedEnvironmentTexture = null;
     }
 

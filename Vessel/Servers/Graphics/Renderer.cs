@@ -80,6 +80,10 @@ public static partial class GraphicsServer
     private static GpuTexture? _depth, _normal, _albedo, _emissive;
     private static CpuTexture? _cachedEnvironmentTexture;
     private static GpuTexture? _gpuEnvironmentTexture;
+    private static GpuTexture? _gpuEnvironmentPrefiltered;
+    private const int SpecularEnvBaseWidth = 512;
+    private const int SpecularEnvBaseHeight = 256;
+    private const int SpecularEnvMipCount = 6;
     private static readonly Vector4[] _environmentDiffuseSh = new Vector4[9];
     private static readonly MaterialData _defaultMaterial = new();
 
@@ -100,7 +104,7 @@ public static partial class GraphicsServer
             "composite.vert", "composite.frag",
             [swapchainFormat],
             false, mesh: false,
-            vertexUniforms: 0u, fragmentSamplers: 7u, fragmentUniforms: 1u);
+            vertexUniforms: 0u, fragmentSamplers: 8u, fragmentUniforms: 1u);
 
         InitializeShadows();
 
@@ -131,6 +135,8 @@ public static partial class GraphicsServer
 
         _gpuEnvironmentTexture?.Dispose();
         _gpuEnvironmentTexture = null;
+        _gpuEnvironmentPrefiltered?.Dispose();
+        _gpuEnvironmentPrefiltered = null;
         _cachedEnvironmentTexture = null;
         Array.Clear(_environmentDiffuseSh);
 
@@ -403,6 +409,7 @@ public static partial class GraphicsServer
         _compositeSamplers[4] = (_gpuEnvironmentTexture ?? _white).Binding;
         _compositeSamplers[5] = _spotShadowMapArray.Binding;
         _compositeSamplers[6] = _emissive!.Binding;
+        _compositeSamplers[7] = (_gpuEnvironmentPrefiltered ?? _white).Binding;
         SDL.BindGPUFragmentSamplers(pass, 0, _compositeSamplers, (uint)_compositeSamplers.Length);
         SDL.DrawGPUPrimitives(pass, 3, 1, 0, 0);
         SDL.EndGPURenderPass(pass);
@@ -492,6 +499,8 @@ public static partial class GraphicsServer
 
         _gpuEnvironmentTexture?.Dispose();
         _gpuEnvironmentTexture = null;
+        _gpuEnvironmentPrefiltered?.Dispose();
+        _gpuEnvironmentPrefiltered = null;
         _cachedEnvironmentTexture = cpuTexture;
 
         if (cpuTexture == null)
@@ -520,7 +529,154 @@ public static partial class GraphicsServer
             throw;
         }
 
+        _gpuEnvironmentPrefiltered = CreatePrefilteredEnvironmentTexture(width, height, pixels);
         ComputeEnvironmentDiffuseSh(cpuTexture, pixels, _environmentDiffuseSh);
+    }
+
+    private static GpuTexture CreatePrefilteredEnvironmentTexture(int srcWidth, int srcHeight, float[] srcPixels)
+    {
+        var prefiltered = new GpuTexture(
+            Context, SpecularEnvBaseWidth, SpecularEnvBaseHeight,
+            SDL.GPUTextureFormat.R32G32B32A32Float, SDL.GPUTextureUsageFlags.Sampler,
+            mipLevelCount: SpecularEnvMipCount,
+            filter: SDL.GPUFilter.Linear,
+            addressMode: SDL.GPUSamplerAddressMode.Repeat);
+        try
+        {
+            for (int mip = 0; mip < SpecularEnvMipCount; mip++)
+            {
+                int mipW = Math.Max(1, SpecularEnvBaseWidth >> mip);
+                int mipH = Math.Max(1, SpecularEnvBaseHeight >> mip);
+                float roughness = mip / (float)(SpecularEnvMipCount - 1);
+                var mipData = new float[mipW * mipH * 4];
+
+                if (mip == 0)
+                {
+                    Parallel.For(0, mipH, y =>
+                    {
+                        float v = (y + 0.5f) / mipH;
+                        for (int x = 0; x < mipW; x++)
+                        {
+                            float u = (x + 0.5f) / mipW;
+                            Vector3 color = ClampHdrLuminance(SampleEquirectangularBilinear(srcPixels, srcWidth, srcHeight, u, v), 10f);
+                            int dst = (y * mipW + x) * 4;
+                            mipData[dst] = color.X;
+                            mipData[dst + 1] = color.Y;
+                            mipData[dst + 2] = color.Z;
+                            mipData[dst + 3] = 1f;
+                        }
+                    });
+                }
+                else
+                {
+                    const int sampleCount = 64;
+                    float alpha = MathF.Max(0.001f, roughness * roughness);
+                    float alpha2 = alpha * alpha;
+
+                    Parallel.For(0, mipH, y =>
+                    {
+                        float theta = MathF.PI * (y + 0.5f) / mipH;
+                        float sinTheta = MathF.Sin(theta);
+                        float cosTheta = MathF.Cos(theta);
+
+                        for (int x = 0; x < mipW; x++)
+                        {
+                            float phi = 2f * MathF.PI * ((x + 0.5f) / mipW - 0.5f);
+                            Vector3 N = new(sinTheta * MathF.Cos(phi), cosTheta, sinTheta * MathF.Sin(phi));
+                            Vector3 up = MathF.Abs(N.Y) < 0.999f ? Vector3.UnitY : Vector3.UnitX;
+                            Vector3 tangent = Vector3.Normalize(Vector3.Cross(up, N));
+                            Vector3 bitangent = Vector3.Cross(N, tangent);
+
+                            Vector3 sum = Vector3.Zero;
+                            float totalWeight = 0f;
+
+                            for (int i = 0; i < sampleCount; i++)
+                            {
+                                Vector2 xi = Hammersley(i, sampleCount);
+                                float hPhi = 2f * MathF.PI * xi.X;
+                                float hCosTheta = MathF.Sqrt((1f - xi.Y) / (1f + (alpha2 - 1f) * xi.Y));
+                                float hSinTheta = MathF.Sqrt(MathF.Max(0f, 1f - hCosTheta * hCosTheta));
+
+                                Vector3 H = tangent * (hSinTheta * MathF.Cos(hPhi))
+                                    + bitangent * (hSinTheta * MathF.Sin(hPhi))
+                                    + N * hCosTheta;
+                                Vector3 L = 2f * Vector3.Dot(N, H) * H - N;
+                                float nDotL = Vector3.Dot(N, L);
+                                if (nDotL <= 0f)
+                                    continue;
+
+                                float u = MathF.Atan2(L.Z, L.X) / (2f * MathF.PI) + 0.5f;
+                                float v = MathF.Acos(Math.Clamp(L.Y, -1f, 1f)) / MathF.PI;
+                                sum += ClampHdrLuminance(SampleEquirectangularBilinear(srcPixels, srcWidth, srcHeight, u, v), 10f) * nDotL;
+                                totalWeight += nDotL;
+                            }
+
+                            Vector3 result = totalWeight > 0f ? sum / totalWeight : Vector3.Zero;
+                            int dst = (y * mipW + x) * 4;
+                            mipData[dst] = result.X;
+                            mipData[dst + 1] = result.Y;
+                            mipData[dst + 2] = result.Z;
+                            mipData[dst + 3] = 1f;
+                        }
+                    });
+                }
+
+                prefiltered.UploadLayer(mipData, sizeof(float) * 4, layer: 0, mip: (uint)mip, width: mipW, height: mipH);
+            }
+
+            return prefiltered;
+        }
+        catch
+        {
+            prefiltered.Dispose();
+            throw;
+        }
+    }
+
+    private static Vector3 ClampHdrLuminance(Vector3 color, float maxLuminance)
+    {
+        float lum = Vector3.Dot(color, new Vector3(0.2126f, 0.7152f, 0.0722f));
+        return lum > maxLuminance ? color * (maxLuminance / lum) : color;
+    }
+
+    private static Vector2 Hammersley(int i, int count)
+    {
+        uint bits = (uint)i;
+        bits = (bits << 16) | (bits >> 16);
+        bits = ((bits & 0x55555555u) << 1) | ((bits & 0xAAAAAAAAu) >> 1);
+        bits = ((bits & 0x33333333u) << 2) | ((bits & 0xCCCCCCCCu) >> 2);
+        bits = ((bits & 0x0F0F0F0Fu) << 4) | ((bits & 0xF0F0F0F0u) >> 4);
+        bits = ((bits & 0x00FF00FFu) << 8) | ((bits & 0xFF00FF00u) >> 8);
+        return new Vector2(i / (float)count, bits * 2.3283064365386963e-10f);
+    }
+
+    private static Vector3 SampleEquirectangularBilinear(float[] pixels, int width, int height, float u, float v)
+    {
+        u -= MathF.Floor(u);
+        float fx = u * width - 0.5f;
+        float fy = Math.Clamp(v, 0f, 1f) * height - 0.5f;
+
+        int x0 = ((int)MathF.Floor(fx) % width + width) % width;
+        int x1 = (x0 + 1) % width;
+        int y0 = Math.Clamp((int)MathF.Floor(fy), 0, height - 1);
+        int y1 = Math.Clamp(y0 + 1, 0, height - 1);
+
+        float tx = fx - MathF.Floor(fx);
+        float ty = fy - MathF.Floor(fy);
+
+        int i00 = (y0 * width + x0) * 4;
+        int i10 = (y0 * width + x1) * 4;
+        int i01 = (y1 * width + x0) * 4;
+        int i11 = (y1 * width + x1) * 4;
+
+        Vector3 c00 = new(pixels[i00], pixels[i00 + 1], pixels[i00 + 2]);
+        Vector3 c10 = new(pixels[i10], pixels[i10 + 1], pixels[i10 + 2]);
+        Vector3 c01 = new(pixels[i01], pixels[i01 + 1], pixels[i01 + 2]);
+        Vector3 c11 = new(pixels[i11], pixels[i11 + 1], pixels[i11 + 2]);
+
+        Vector3 top = Vector3.Lerp(c00, c10, tx);
+        Vector3 bottom = Vector3.Lerp(c01, c11, tx);
+        return Vector3.Lerp(top, bottom, ty);
     }
 
     private static void ComputeEnvironmentDiffuseSh(CpuTexture texture, float[] pixels, Vector4[] destination)

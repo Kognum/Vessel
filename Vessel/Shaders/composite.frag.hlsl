@@ -72,6 +72,9 @@ SamplerState spotShadowSampler : register(s5, space2);
 Texture2D<float4> texEmissive : register(t6, space2);
 SamplerState texEmissiveSampler : register(s6, space2);
 
+Texture2D<float4> prefilteredEnvMap : register(t7, space2);
+SamplerState prefilteredEnvSampler : register(s7, space2);
+
 struct FragmentInput {
     float4 position : SV_Position;
     float2 uv : TEXCOORD0;
@@ -253,6 +256,28 @@ float3 diffuseEnvironment(float3 n) {
     return max(irradiance, float3(0.0, 0.0, 0.0)) * ambientIntensity;
 }
 
+float2 envBRDFApprox(float roughness, float NdotV) {
+    const float4 c0 = float4(-1.0, -0.0275, -0.572, 0.022);
+    const float4 c1 = float4(1.0, 0.0425, 1.04, -0.04);
+    float4 r = roughness * c0 + c1;
+    float a004 = min(r.x * r.x, exp2(-9.28 * NdotV)) * r.x + r.y;
+    return float2(-1.04, 1.04) * a004 + r.zw;
+}
+
+float3 specularEnvironment(float3 N, float3 V, float roughness, float3 F0, float NdotV) {
+    if (hasEnvironment == 0u || ambientLightSource == AMBIENT_COLOR) {
+        return float3(0.0, 0.0, 0.0);
+    }
+
+    float3 R = reflect(-V, N);
+    float2 envUV = float2(atan2(R.z, R.x) / (2.0 * PI) + 0.5,
+                          clamp(acos(clamp(R.y, -1.0, 1.0)) / PI, 0.001, 0.999));
+    const float MAX_REFLECTION_LOD = 5.0;
+    float3 prefiltered = prefilteredEnvMap.SampleLevel(prefilteredEnvSampler, envUV, roughness * MAX_REFLECTION_LOD).rgb;
+    float2 brdf = envBRDFApprox(roughness, NdotV);
+    return max(prefiltered * (F0 * brdf.x + brdf.y), float3(0.0, 0.0, 0.0)) * ambientIntensity;
+}
+
 float3 octDecode(float2 f) {
     f = f * 2.0 - 1.0;
     float3 n = float3(f.x, f.y, 1.0 - abs(f.x) - abs(f.y));
@@ -312,6 +337,7 @@ float3 shadePixel(float2 uv) {
 
     float3 V = normalize(camPos.xyz - worldPos);
     float3 directLight = float3(0.0, 0.0, 0.0);
+    float specularShadow = 1.0;
 
     uint count = min(lightCount, MAX_LIGHTS);
     for (uint i = 0u; i < count; i++) {
@@ -319,10 +345,15 @@ float3 shadePixel(float2 uv) {
         if (light.type == LIGHT_DIRECTIONAL) {
             float3 L = normalize(light.directionCosOuter.xyz);
             float NdotL = max(0.0, dot(N, L));
-            float shadow = (light.shadowIndex >= 0 && NdotL > 0.0)
+            float shadow = light.shadowIndex >= 0
                 ? sampleDirectionalShadowCascade(worldPos, N, -viewPos.z, NdotL)
                 : 1.0;
-            directLight += evaluateBrdf(albedo, roughness, metalness, specular, N, V, L, light.colorIntensity.rgb * shadow);
+            if (light.shadowIndex >= 0) {
+                specularShadow = min(specularShadow, shadow);
+            }
+            if (NdotL > 0.0) {
+                directLight += evaluateBrdf(albedo, roughness, metalness, specular, N, V, L, light.colorIntensity.rgb * shadow);
+            }
         } else {
             float3 toLight = light.positionRange.xyz - worldPos;
             float distSq = dot(toLight, toLight);
@@ -352,7 +383,12 @@ float3 shadePixel(float2 uv) {
     }
 
     float3 emissive = texEmissive.SampleLevel(texEmissiveSampler, uv, 0.0).rgb;
-    float3 ambientLight = albedo * (1.0 - metalness) * diffuseEnvironment(N);
+    float NdotV = max(1e-4, dot(N, V));
+    float3 F0 = lerp(float3(0.08 * specular, 0.08 * specular, 0.08 * specular), albedo, metalness);
+    float3 F = F0 + (max(float3(1.0 - roughness, 1.0 - roughness, 1.0 - roughness), F0) - F0) * pow(1.0 - NdotV, 5.0);
+    float3 kD = (1.0 - F) * (1.0 - metalness);
+    float3 ambientLight = albedo * kD * diffuseEnvironment(N)
+        + specularEnvironment(N, V, roughness, F0, NdotV) * lerp(0.25, 1.0, specularShadow);
     return applyTonemapping(directLight + ambientLight + emissive);
 }
 
