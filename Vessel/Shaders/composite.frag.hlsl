@@ -51,7 +51,7 @@ cbuffer CompositeUniforms : register(b0, space3) {
     column_major float4x4 spotShadowMatrices[MAX_SPOT_SHADOWS];
 };
 
-// SDL fragment sampler slots 0..3, 5: use nearest filtering and clamp-to-edge.
+// SDL fragment sampler slots 0..3, 5, 6: use nearest filtering and clamp-to-edge.
 // SampleLevel keeps depth textures in SDL sampled-texture bindings.
 // Shadow comparisons are performed manually.
 Texture2D<float> texDepth : register(t0, space2);
@@ -68,6 +68,9 @@ SamplerState environmentSampler : register(s4, space2);
 
 Texture2DArray<float> spotShadowMapArray : register(t5, space2);
 SamplerState spotShadowSampler : register(s5, space2);
+
+Texture2D<float4> texEmissive : register(t6, space2);
+SamplerState texEmissiveSampler : register(s6, space2);
 
 struct FragmentInput {
     float4 position : SV_Position;
@@ -321,12 +324,16 @@ float3 shadePixel(float2 uv) {
             directLight += evaluateBrdf(albedo, roughness, metalness, specular, N, V, L, light.colorIntensity.rgb * shadow);
         } else {
             float3 toLight = light.positionRange.xyz - worldPos;
-            float dist = length(toLight);
+            float distSq = dot(toLight, toLight);
             float range = max(light.positionRange.w, 0.0001);
-            if (dist >= range) continue;
+            float rangeSq = range * range;
+            if (distSq >= rangeSq) continue;
 
+            float dist = sqrt(distSq);
             float3 L = toLight / max(dist, 1e-5);
-            float atten = pow(saturate(1.0 - dist / range), max(light.colorIntensity.w, 0.001));
+            float distRatio = distSq / rangeSq;
+            float window = saturate(1.0 - distRatio * distRatio);
+            float atten = (window * window) / (distSq + 1.0);
             float shadow = 1.0;
 
             if (light.type == LIGHT_SPOT) {
@@ -343,8 +350,9 @@ float3 shadePixel(float2 uv) {
         }
     }
 
+    float3 emissive = texEmissive.SampleLevel(texEmissiveSampler, uv, 0.0).rgb;
     float3 ambientLight = albedo * (1.0 - metalness) * diffuseEnvironment(N);
-    return applyTonemapping(directLight + ambientLight);
+    return applyTonemapping(directLight + ambientLight + emissive);
 }
 
 float3 linearToSrgb(float3 color) {

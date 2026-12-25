@@ -99,6 +99,8 @@ public static partial class GltfReader
         if (!root.TryGetProperty("materials", out var matsElem))
             return map;
 
+        PredecodeMaterialImages(ctx, matsElem);
+
         int index = 0;
         foreach (var matJson in matsElem.EnumerateArray())
         {
@@ -113,16 +115,115 @@ public static partial class GltfReader
                 if (pbr.TryGetProperty("baseColorFactor", out var bcf))
                     mat.BaseColorLinear = ReadVec3(bcf);
                 mat.Roughness = GetFloat(pbr, "roughnessFactor", mat.Roughness);
-                mat.Metallic = GetFloat(pbr, "metallicFactor", mat.Metallic);
+
+                int mrTexIdx = pbr.TryGetProperty("metallicRoughnessTexture", out var mrt) && mrt.TryGetProperty("index", out var mrti)
+                    ? mrti.GetInt32()
+                    : -1;
+                // Per glTF 2.0 spec, omitted metallicFactor defaults to 1.0; only default to 1.0 when a map is bound
+                // so materials without a metallicRoughnessTexture retain MaterialData's 0.0 dielectric default.
+                mat.Metallic = GetFloat(pbr, "metallicFactor", mrTexIdx >= 0 ? 1.0f : mat.Metallic);
 
                 if (pbr.TryGetProperty("baseColorTexture", out var bct) && bct.TryGetProperty("index", out var ti))
                     mat.DiffuseMap = DecodeTexture(ctx, ti.GetInt32());
+
+                if (mrTexIdx >= 0)
+                    mat.MetallicRoughnessMap = DecodeTexture(ctx, mrTexIdx);
             }
+
+            if (matJson.TryGetProperty("normalTexture", out var nt))
+            {
+                if (nt.TryGetProperty("index", out var nti))
+                    mat.NormalMap = DecodeTexture(ctx, nti.GetInt32());
+                mat.NormalScale = GetFloat(nt, "scale", mat.NormalScale);
+            }
+
+            if (matJson.TryGetProperty("emissiveFactor", out var ef))
+                mat.EmissiveColorLinear = ReadVec3(ef);
+
+            if (matJson.TryGetProperty("emissiveTexture", out var et) && et.TryGetProperty("index", out var eti))
+                mat.EmissiveMap = DecodeTexture(ctx, eti.GetInt32());
 
             map[index++] = mat;
         }
 
         return map;
+    }
+
+    private static void PredecodeMaterialImages(LoadContext ctx, JsonElement matsElem)
+    {
+        var imageIndices = new HashSet<int>();
+        foreach (var matJson in matsElem.EnumerateArray())
+        {
+            if (matJson.TryGetProperty("pbrMetallicRoughness", out var pbr))
+            {
+                TryCollectImageIndex(ctx, pbr, "baseColorTexture", imageIndices);
+                TryCollectImageIndex(ctx, pbr, "metallicRoughnessTexture", imageIndices);
+            }
+            TryCollectImageIndex(ctx, matJson, "normalTexture", imageIndices);
+            TryCollectImageIndex(ctx, matJson, "emissiveTexture", imageIndices);
+        }
+
+        var jobs = new List<(int ImgIdx, string Name, byte[] RawBytes)>(imageIndices.Count);
+        foreach (int imgIdx in imageIndices)
+        {
+            if (ctx.DecodedImages.ContainsKey(imgIdx))
+                continue;
+
+            var imgJson = ctx.Images[imgIdx];
+            byte[]? rawBytes = null;
+            string name = $"Image_{imgIdx}";
+
+            if (imgJson.TryGetProperty("uri", out var uriProp))
+            {
+                string uri = uriProp.GetString() ?? "";
+                name = uri;
+                rawBytes = ReadUriBytes(uri, ctx.BaseDir, allowMissing: true);
+            }
+            else if (imgJson.TryGetProperty("bufferView", out var bvProp))
+            {
+                var bv = ctx.BufferViews[bvProp.GetInt32()];
+                rawBytes = new byte[bv.ByteLength];
+                Buffer.BlockCopy(ctx.Buffers[bv.Buffer], bv.ByteOffset, rawBytes, 0, bv.ByteLength);
+            }
+
+            if (rawBytes != null)
+                jobs.Add((imgIdx, name, rawBytes));
+        }
+
+        if (jobs.Count == 0)
+            return;
+
+        var decoded = new CpuTexture[jobs.Count];
+        Parallel.For(0, jobs.Count, i =>
+        {
+            var job = jobs[i];
+            using var ms = new MemoryStream(job.RawBytes);
+            byte[] rgba = DecodeImageRgba8(ms, out int w, out int h);
+            decoded[i] = new CpuTexture
+            {
+                Name = job.Name,
+                Width = w,
+                Height = h,
+                Rgba8Data = rgba
+            };
+        });
+
+        for (int i = 0; i < jobs.Count; i++)
+            ctx.DecodedImages[jobs[i].ImgIdx] = decoded[i];
+    }
+
+    private static void TryCollectImageIndex(LoadContext ctx, JsonElement parent, string propertyName, HashSet<int> imageIndices)
+    {
+        if (!parent.TryGetProperty(propertyName, out var texElem) || !texElem.TryGetProperty("index", out var texIdxProp))
+            return;
+
+        int texIdx = texIdxProp.GetInt32();
+        if (texIdx < 0 || texIdx >= ctx.TextureSources.Count)
+            return;
+
+        int imgIdx = ctx.TextureSources[texIdx];
+        if (imgIdx >= 0 && imgIdx < ctx.Images.Count)
+            imageIndices.Add(imgIdx);
     }
 
     private static CpuTexture? DecodeTexture(LoadContext ctx, int texIdx)

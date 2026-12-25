@@ -37,8 +37,13 @@ public struct GBufferUniforms
 {
     public Matrix4x4 ViewProj, Model, NormalMat;
     public Vector4 BaseColor;
+    public Vector4 EmissiveColor;
     public uint HasTexture;
     public float Roughness, Metalness, Specular;
+    public uint HasNormalMap;
+    public float NormalScale;
+    public uint HasMetallicRoughnessMap;
+    public uint HasEmissiveMap;
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -71,7 +76,8 @@ public static partial class GraphicsServer
     private static bool _encodeSrgb;
     private static IntPtr _gbufferPipeline, _doubleSidedPipeline, _compositePipeline;
     private static GpuTexture _white = null!;
-    private static GpuTexture? _depth, _normal, _albedo;
+    private static GpuTexture _flatNormal = null!;
+    private static GpuTexture? _depth, _normal, _albedo, _emissive;
     private static CpuTexture? _cachedEnvironmentTexture;
     private static GpuTexture? _gpuEnvironmentTexture;
     private static readonly Vector4[] _environmentDiffuseSh = new Vector4[9];
@@ -84,22 +90,24 @@ public static partial class GraphicsServer
 
         _gbufferPipeline = CreateShaderPipeline(
             "gbuffer.vert", "gbuffer.frag",
-            [SDL.GPUTextureFormat.R16G16B16A16Float, SDL.GPUTextureFormat.R8G8B8A8Unorm],
-            true, cull: true);
+            [SDL.GPUTextureFormat.R16G16B16A16Float, SDL.GPUTextureFormat.R8G8B8A8Unorm, SDL.GPUTextureFormat.R16G16B16A16Float],
+            true, cull: true, fragmentSamplers: 4u);
         _doubleSidedPipeline = CreateShaderPipeline(
             "gbuffer.vert", "gbuffer.frag",
-            [SDL.GPUTextureFormat.R16G16B16A16Float, SDL.GPUTextureFormat.R8G8B8A8Unorm],
-            true);
+            [SDL.GPUTextureFormat.R16G16B16A16Float, SDL.GPUTextureFormat.R8G8B8A8Unorm, SDL.GPUTextureFormat.R16G16B16A16Float],
+            true, fragmentSamplers: 4u);
         _compositePipeline = CreateShaderPipeline(
             "composite.vert", "composite.frag",
             [swapchainFormat],
             false, mesh: false,
-            vertexUniforms: 0u, fragmentSamplers: 6u, fragmentUniforms: 1u);
+            vertexUniforms: 0u, fragmentSamplers: 7u, fragmentUniforms: 1u);
 
         InitializeShadows();
 
         _white = new GpuTexture(Context, 1, 1, SDL.GPUTextureFormat.R8G8B8A8Unorm, SDL.GPUTextureUsageFlags.Sampler);
         _white.UploadLayer<byte>([255, 255, 255, 255], 4);
+        _flatNormal = new GpuTexture(Context, 1, 1, SDL.GPUTextureFormat.R8G8B8A8Unorm, SDL.GPUTextureUsageFlags.Sampler);
+        _flatNormal.UploadLayer<byte>([128, 128, 255, 255], 4);
     }
 
     private static void CleanupRenderer()
@@ -118,6 +126,8 @@ public static partial class GraphicsServer
         _normal = null;
         _albedo?.Dispose();
         _albedo = null;
+        _emissive?.Dispose();
+        _emissive = null;
 
         _gpuEnvironmentTexture?.Dispose();
         _gpuEnvironmentTexture = null;
@@ -126,6 +136,8 @@ public static partial class GraphicsServer
 
         _white?.Dispose();
         _white = null!;
+        _flatNormal?.Dispose();
+        _flatNormal = null!;
 
         ShutdownShadows();
 
@@ -161,25 +173,33 @@ public static partial class GraphicsServer
             for (int m = 0; m < instance.Materials.Length; m++)
             {
                 ref var material = ref instance.Materials[m];
-                if (material.GpuDiffuseTexture != null || material.DiffuseMap?.Rgba8Data == null)
-                    continue;
-
-                var data = material.DiffuseMap;
-                var texture = new GpuTexture(
-                    Context, data.Width, data.Height, SDL.GPUTextureFormat.R8G8B8A8UnormSRGB,
-                    SDL.GPUTextureUsageFlags.Sampler, filter: SDL.GPUFilter.Linear,
-                    addressMode: SDL.GPUSamplerAddressMode.Repeat);
-                try
-                {
-                    texture.UploadLayer(data.Rgba8Data, 4);
-                    material.GpuDiffuseTexture = texture;
-                }
-                catch
-                {
-                    texture.Dispose();
-                    throw;
-                }
+                if (material.GpuDiffuseTexture == null && material.DiffuseMap?.Rgba8Data != null)
+                    material.GpuDiffuseTexture = UploadMaterialTexture(material.DiffuseMap, SDL.GPUTextureFormat.R8G8B8A8UnormSRGB);
+                if (material.GpuNormalTexture == null && material.NormalMap?.Rgba8Data != null)
+                    material.GpuNormalTexture = UploadMaterialTexture(material.NormalMap, SDL.GPUTextureFormat.R8G8B8A8Unorm);
+                if (material.GpuMetallicRoughnessTexture == null && material.MetallicRoughnessMap?.Rgba8Data != null)
+                    material.GpuMetallicRoughnessTexture = UploadMaterialTexture(material.MetallicRoughnessMap, SDL.GPUTextureFormat.R8G8B8A8Unorm);
+                if (material.GpuEmissiveTexture == null && material.EmissiveMap?.Rgba8Data != null)
+                    material.GpuEmissiveTexture = UploadMaterialTexture(material.EmissiveMap, SDL.GPUTextureFormat.R8G8B8A8UnormSRGB);
             }
+        }
+    }
+
+    private static GpuTexture UploadMaterialTexture(CpuTexture data, SDL.GPUTextureFormat format)
+    {
+        var texture = new GpuTexture(
+            Context, data.Width, data.Height, format,
+            SDL.GPUTextureUsageFlags.Sampler, filter: SDL.GPUFilter.Linear,
+            addressMode: SDL.GPUSamplerAddressMode.Repeat);
+        try
+        {
+            texture.UploadLayer(data.Rgba8Data!, 4);
+            return texture;
+        }
+        catch
+        {
+            texture.Dispose();
+            throw;
         }
     }
 
@@ -191,10 +211,12 @@ public static partial class GraphicsServer
         _depth?.Dispose();
         _normal?.Dispose();
         _albedo?.Dispose();
+        _emissive?.Dispose();
 
         _depth = new(Context, width, height, SDL.GPUTextureFormat.D32Float, SDL.GPUTextureUsageFlags.DepthStencilTarget | SDL.GPUTextureUsageFlags.Sampler);
         _normal = new(Context, width, height, SDL.GPUTextureFormat.R16G16B16A16Float, SDL.GPUTextureUsageFlags.ColorTarget | SDL.GPUTextureUsageFlags.Sampler);
         _albedo = new(Context, width, height, SDL.GPUTextureFormat.R8G8B8A8Unorm, SDL.GPUTextureUsageFlags.ColorTarget | SDL.GPUTextureUsageFlags.Sampler);
+        _emissive = new(Context, width, height, SDL.GPUTextureFormat.R16G16B16A16Float, SDL.GPUTextureUsageFlags.ColorTarget | SDL.GPUTextureUsageFlags.Sampler);
     }
 
     public static void Draw()
@@ -248,9 +270,10 @@ public static partial class GraphicsServer
 
     private static unsafe void DrawGBuffer(IntPtr command, in CameraComponent camera)
     {
-        SDL.GPUColorTargetInfo* targets = stackalloc SDL.GPUColorTargetInfo[2];
+        SDL.GPUColorTargetInfo* targets = stackalloc SDL.GPUColorTargetInfo[3];
         targets[0] = ColorTarget(_normal!.Handle);
         targets[1] = ColorTarget(_albedo!.Handle);
+        targets[2] = ColorTarget(_emissive!.Handle);
 
         var depth = new SDL.GPUDepthStencilTargetInfo
         {
@@ -262,7 +285,7 @@ public static partial class GraphicsServer
             StencilStoreOp = SDL.GPUStoreOp.DontCare
         };
 
-        var pass = Assert.SdlPointer(SDL.BeginGPURenderPass(command, (IntPtr)targets, 2, in depth));
+        var pass = Assert.SdlPointer(SDL.BeginGPURenderPass(command, (IntPtr)targets, 3, in depth));
         var pool = Game.CurrentWorld.GetPool<MeshComponent>();
 
         for (int i = 0; i < pool.Count; i++)
@@ -312,15 +335,23 @@ public static partial class GraphicsServer
             Model = worldMatrix,
             NormalMat = normalMat,
             BaseColor = new Vector4(material.BaseColorLinear, 1f),
+            EmissiveColor = new Vector4(material.EmissiveColorLinear, 1f),
             HasTexture = material.GpuDiffuseTexture != null ? 1u : 0u,
             Roughness = material.Roughness,
             Metalness = material.Metallic,
-            Specular = material.Specular
+            Specular = material.Specular,
+            HasNormalMap = material.GpuNormalTexture != null ? 1u : 0u,
+            NormalScale = material.NormalScale,
+            HasMetallicRoughnessMap = material.GpuMetallicRoughnessTexture != null ? 1u : 0u,
+            HasEmissiveMap = material.GpuEmissiveTexture != null ? 1u : 0u
         };
         PushVertex(command, uniforms);
         PushFragment(command, uniforms);
-        _singleSamplerBinding[0] = (material.GpuDiffuseTexture ?? _white).Binding;
-        SDL.BindGPUFragmentSamplers(pass, 0, _singleSamplerBinding, 1);
+        _gbufferSamplers[0] = (material.GpuDiffuseTexture ?? _white).Binding;
+        _gbufferSamplers[1] = (material.GpuNormalTexture ?? _flatNormal).Binding;
+        _gbufferSamplers[2] = (material.GpuMetallicRoughnessTexture ?? _white).Binding;
+        _gbufferSamplers[3] = (material.GpuEmissiveTexture ?? _white).Binding;
+        SDL.BindGPUFragmentSamplers(pass, 0, _gbufferSamplers, (uint)_gbufferSamplers.Length);
         SDL.DrawGPUIndexedPrimitives(pass, (uint)indexCount, 1, (uint)startIndex, 0, 0);
     }
 
@@ -371,6 +402,7 @@ public static partial class GraphicsServer
         _compositeSamplers[3] = _directionalShadowMapArray.Binding;
         _compositeSamplers[4] = (_gpuEnvironmentTexture ?? _white).Binding;
         _compositeSamplers[5] = _spotShadowMapArray.Binding;
+        _compositeSamplers[6] = _emissive!.Binding;
         SDL.BindGPUFragmentSamplers(pass, 0, _compositeSamplers, (uint)_compositeSamplers.Length);
         SDL.DrawGPUPrimitives(pass, 3, 1, 0, 0);
         SDL.EndGPURenderPass(pass);

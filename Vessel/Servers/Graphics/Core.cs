@@ -70,6 +70,12 @@ public static partial class GraphicsServer
         {
             mesh.Materials[m].GpuDiffuseTexture?.Dispose();
             mesh.Materials[m].GpuDiffuseTexture = null;
+            mesh.Materials[m].GpuNormalTexture?.Dispose();
+            mesh.Materials[m].GpuNormalTexture = null;
+            mesh.Materials[m].GpuMetallicRoughnessTexture?.Dispose();
+            mesh.Materials[m].GpuMetallicRoughnessTexture = null;
+            mesh.Materials[m].GpuEmissiveTexture?.Dispose();
+            mesh.Materials[m].GpuEmissiveTexture = null;
         }
     }
 
@@ -91,6 +97,12 @@ public static partial class GraphicsServer
             {
                 mesh.Materials[m].GpuDiffuseTexture?.Dispose();
                 mesh.Materials[m].GpuDiffuseTexture = null;
+                mesh.Materials[m].GpuNormalTexture?.Dispose();
+                mesh.Materials[m].GpuNormalTexture = null;
+                mesh.Materials[m].GpuMetallicRoughnessTexture?.Dispose();
+                mesh.Materials[m].GpuMetallicRoughnessTexture = null;
+                mesh.Materials[m].GpuEmissiveTexture?.Dispose();
+                mesh.Materials[m].GpuEmissiveTexture = null;
             }
         }
 

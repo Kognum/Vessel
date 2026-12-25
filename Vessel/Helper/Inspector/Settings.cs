@@ -23,7 +23,7 @@ public static unsafe partial class Inspector
         
         if (ImGui.Begin("Settings", ref _showSettings))
         {
-            ImGui.Text("NOTE: Everything here is read-only (!!!)");
+            ImGui.Text("WARNING: Everything here is runtime-only !!");
             ImGui.Separator();
             
             DrawEngineSettings();

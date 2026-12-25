@@ -6,10 +6,15 @@ cbuffer GBufferUniforms : register(b0, space3) {
     column_major float4x4 model;
     column_major float4x4 normalMat;
     float4 baseColor;
+    float4 emissiveColor;
     uint hasTexture;
     float roughness;
     float metalness;
     float specular;
+    uint hasNormalMap;
+    float normalScale;
+    uint hasMetallicRoughnessMap;
+    uint hasEmissiveMap;
 };
 
 struct FragmentInput {

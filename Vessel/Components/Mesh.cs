@@ -26,11 +26,22 @@ public struct MaterialData
     public float Roughness = 1.0f;
     public float Metallic = 0.0f;
     public float Specular = 0.5f;
+    public Vector3 EmissiveColorLinear = Vector3.Zero;
+    public float NormalScale = 1.0f;
 
     public bool DoubleSided = false;
 
     public CpuTexture? DiffuseMap = null;
     public GpuTexture? GpuDiffuseTexture = null;
+
+    public CpuTexture? NormalMap = null;
+    public GpuTexture? GpuNormalTexture = null;
+
+    public CpuTexture? MetallicRoughnessMap = null;
+    public GpuTexture? GpuMetallicRoughnessTexture = null;
+
+    public CpuTexture? EmissiveMap = null;
+    public GpuTexture? GpuEmissiveTexture = null;
 
     public MaterialData() { }
 

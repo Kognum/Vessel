@@ -3,10 +3,15 @@ cbuffer GBufferUniforms : register(b0, space1) {
     column_major float4x4 model;
     column_major float4x4 normalMat;
     float4 baseColor;
+    float4 emissiveColor;
     uint hasTexture;
     float roughness;
     float metalness;
     float specular;
+    uint hasNormalMap;
+    float normalScale;
+    uint hasMetallicRoughnessMap;
+    uint hasEmissiveMap;
 };
 
 struct VertexInput {
@@ -19,6 +24,7 @@ struct VertexOutput {
     float4 position : SV_Position;
     float3 worldNormal : TEXCOORD0;
     float2 uv : TEXCOORD1;
+    float3 worldPos : TEXCOORD2;
 };
 
 VertexOutput main(VertexInput input) {
@@ -27,5 +33,6 @@ VertexOutput main(VertexInput input) {
     output.position = mul(viewProj, worldPos);
     output.worldNormal = normalize(mul(normalMat, float4(input.normal, 0.0)).xyz);
     output.uv = input.uv;
+    output.worldPos = worldPos.xyz;
     return output;
 }

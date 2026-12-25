@@ -49,7 +49,8 @@ public static partial class GraphicsServer
 
     private static readonly SDL.GPUBufferBinding[] _singleVertexBinding = new SDL.GPUBufferBinding[1];
     private static readonly SDL.GPUTextureSamplerBinding[] _singleSamplerBinding = new SDL.GPUTextureSamplerBinding[1];
-    private static readonly SDL.GPUTextureSamplerBinding[] _compositeSamplers = new SDL.GPUTextureSamplerBinding[6];
+    private static readonly SDL.GPUTextureSamplerBinding[] _gbufferSamplers = new SDL.GPUTextureSamplerBinding[4];
+    private static readonly SDL.GPUTextureSamplerBinding[] _compositeSamplers = new SDL.GPUTextureSamplerBinding[7];
 
     private static unsafe IntPtr CreateShaderPipeline(
         string vertex,

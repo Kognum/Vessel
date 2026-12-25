@@ -134,6 +134,9 @@ public class ComponentPool<T> : IComponentPool
                 {
                     materials[i] = mesh.Materials[i];
                     materials[i].GpuDiffuseTexture = null;
+                    materials[i].GpuNormalTexture = null;
+                    materials[i].GpuMetallicRoughnessTexture = null;
+                    materials[i].GpuEmissiveTexture = null;
                 }
                 mesh.Materials = materials;
             }
