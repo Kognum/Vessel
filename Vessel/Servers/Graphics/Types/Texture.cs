@@ -98,6 +98,14 @@ public sealed class GpuTexture : IDisposable
     }
     public SDL.GPUTextureSamplerBinding Binding => new () { Texture = Handle, Sampler = Sampler };
 
+    internal SDL.GPUStorageTextureReadWriteBinding AsReadWriteBinding(uint layer = 0, uint mipLevel = 0, bool cycle = false) => new ()
+    {
+        Texture = Handle,
+        MipLevel = mipLevel,
+        Layer = layer,
+        Cycle = cycle ? (byte)1 : (byte)0
+    };
+
     public void Dispose()
     {
         if (Sampler != IntPtr.Zero) 

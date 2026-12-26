@@ -115,6 +115,8 @@ public static partial class GraphicsServer
         _gpuLutTexture?.Dispose();
         _gpuLutTexture = null;
         _cachedLutTexture = null;
+
+        DisposeGiWorldResources();
     }
 
     private static readonly Dictionary<Entity, Matrix4x4> _worldMatrixCache = new();

@@ -33,7 +33,7 @@ public static partial class GraphicsServer
     private static IntPtr _smaaEdgesPipeline, _smaaWeightsPipeline, _smaaBlendPipeline;
     private static GpuTexture _smaaAreaTex = null!;
     private static GpuTexture _smaaSearchTex = null!;
-    private static GpuTexture? _sceneLdr, _sceneAa, _smaaEdges, _smaaWeights;
+    private static GpuTexture? _sceneAa, _smaaEdges, _smaaWeights;
     private static readonly SDL.GPUTextureSamplerBinding[] _smaaWeightsSamplers = new SDL.GPUTextureSamplerBinding[3];
     private static readonly SDL.GPUTextureSamplerBinding[] _smaaBlendSamplers = new SDL.GPUTextureSamplerBinding[2];
 
@@ -70,17 +70,13 @@ public static partial class GraphicsServer
 
     private static void ResizeAntiAliasingTargets(int width, int height)
     {
-        if (_sceneLdr?.Width == width && _sceneLdr.Height == height)
+        if (_sceneAa?.Width == width && _sceneAa.Height == height)
             return;
 
-        _sceneLdr?.Dispose();
         _sceneAa?.Dispose();
         _smaaEdges?.Dispose();
         _smaaWeights?.Dispose();
 
-        _sceneLdr = new(Context, width, height, SDL.GPUTextureFormat.R8G8B8A8Unorm,
-            SDL.GPUTextureUsageFlags.ColorTarget | SDL.GPUTextureUsageFlags.Sampler,
-            filter: SDL.GPUFilter.Linear, addressMode: SDL.GPUSamplerAddressMode.ClampToEdge);
         _sceneAa = new(Context, width, height, SDL.GPUTextureFormat.R8G8B8A8Unorm,
             SDL.GPUTextureUsageFlags.ColorTarget | SDL.GPUTextureUsageFlags.Sampler,
             filter: SDL.GPUFilter.Linear, addressMode: SDL.GPUSamplerAddressMode.ClampToEdge);
@@ -94,8 +90,6 @@ public static partial class GraphicsServer
 
     private static void CleanupAntiAliasing()
     {
-        _sceneLdr?.Dispose();
-        _sceneLdr = null;
         _sceneAa?.Dispose();
         _sceneAa = null;
         _smaaEdges?.Dispose();
@@ -132,7 +126,6 @@ public static partial class GraphicsServer
         
         int aaWidth = _sceneLdr!.Width;
         int aaHeight = _sceneLdr.Height;
-        bool encodeSrgb = _encodeSrgb && _sceneLdr!.Width >= frame.Width && _sceneLdr!.Height >= frame.Height;
         var smaaParams = new SmaaParams
         {
             RtMetrics = new Vector4(1f / aaWidth, 1f / aaHeight, aaWidth, aaHeight),
@@ -141,7 +134,7 @@ public static partial class GraphicsServer
             MaxSearchStepsDiag = Math.Clamp(_smaaMaxSearchStepsDiag, 0, 20),
             CornerRounding = Math.Clamp(_smaaCornerRounding, 0, 100),
             LocalContrastAdaptationFactor = Math.Max(1f, _smaaLocalContrastAdaptationFactor),
-            EncodeSrgb = encodeSrgb ? 1u : 0u
+            EncodeSrgb = 0u
         };
 
         // Pass 1: Edge detection

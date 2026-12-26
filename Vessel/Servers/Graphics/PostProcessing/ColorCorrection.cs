@@ -10,8 +10,7 @@ namespace Vessel.Servers;
 internal struct ColorCorrectionUniforms
 {
     public float LutSize;
-    public uint EncodeSrgb;
-    public Vector2 Padding;
+    public Vector3 Padding;
 }
 
 public static partial class GraphicsServer
@@ -90,7 +89,7 @@ public static partial class GraphicsServer
         }
 
         var gpuTexture = new GpuTexture(
-            Context, size, size, SDL.GPUTextureFormat.R8G8B8A8UnormSRGB,
+            Context, size, size, SDL.GPUTextureFormat.R8G8B8A8Unorm,
             SDL.GPUTextureUsageFlags.Sampler, depthOrArrayLayers: size,
             filter: SDL.GPUFilter.Linear, addressMode: SDL.GPUSamplerAddressMode.ClampToEdge,
             is3D: true);
@@ -117,8 +116,7 @@ public static partial class GraphicsServer
 
         var uniforms = new ColorCorrectionUniforms
         {
-            LutSize = _gpuLutTexture.DepthOrArrayLayers,
-            EncodeSrgb = (_encodeSrgb && RenderScale > 1f) ? 1u : 0u
+            LutSize = _gpuLutTexture.DepthOrArrayLayers
         };
         PushFragment(frame.Command, uniforms);
 

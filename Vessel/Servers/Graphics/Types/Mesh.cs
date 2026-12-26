@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using SDL3;
 using Vessel.Helper;
@@ -48,35 +49,113 @@ public class GpuMesh : IDisposable
         IndexBuffer.Dispose();
     }
 }
-public class GpuBuffer<T> : IDisposable where T : unmanaged
+public unsafe class GpuBuffer<T> : IDisposable where T : unmanaged
 {
     private readonly GraphicsContext _ctx;
-    
+    private readonly string _label;
+
     public IntPtr Handle { get; private set; }
-    public uint SizeInBytes { get; }
-    
+    public int Count { get; private set; }
+    public uint SizeInBytes { get; private set; }
+    public SDL.GPUBufferUsageFlags Usage { get; }
+
     public GpuBuffer(GraphicsContext ctx, T[] data, SDL.GPUBufferUsageFlags usage, string label)
     {
         _ctx = ctx;
-        SizeInBytes = checked((uint)MemoryMarshal.AsBytes(data.AsSpan()).Length);
-        
-        var info = new SDL.GPUBufferCreateInfo { Usage = usage, Size = SizeInBytes };
-        Handle = Assert.SdlPointer(SDL.CreateGPUBuffer(ctx.Device, in info));
-
-        try
+        _label = label;
+        Usage = usage;
+        Allocate(Math.Max(1, data.Length));
+        if (data.Length > 0)
         {
-            ctx.Upload(MemoryMarshal.AsBytes(data.AsSpan()), (pass, transfer) =>
+            try
             {
-                var source = new SDL.GPUTransferBufferLocation { TransferBuffer = transfer };
-                var dest = new SDL.GPUBufferRegion { Buffer = Handle, Size = SizeInBytes };
-                SDL.UploadToGPUBuffer(pass, in source, in dest, false);
-            });
-        }
-        catch
-        {
-            Dispose(); throw;
+                Upload(data.AsSpan());
+            }
+            catch
+            {
+                Dispose();
+                throw;
+            }
         }
     }
+
+    public GpuBuffer(GraphicsContext ctx, int count, SDL.GPUBufferUsageFlags usage, string label = "")
+    {
+        _ctx = ctx;
+        _label = label;
+        Usage = usage;
+        Allocate(count);
+    }
+
+    public GpuBuffer(GraphicsContext ctx, ReadOnlySpan<T> initialData, SDL.GPUBufferUsageFlags usage, string label = "")
+    {
+        _ctx = ctx;
+        _label = label;
+        Usage = usage;
+        Allocate(Math.Max(1, initialData.Length));
+        if (!initialData.IsEmpty)
+        {
+            try
+            {
+                Upload(initialData);
+            }
+            catch
+            {
+                Dispose();
+                throw;
+            }
+        }
+    }
+
+    private void Allocate(int count)
+    {
+        if (Handle != IntPtr.Zero)
+        {
+            SDL.ReleaseGPUBuffer(_ctx.Device, Handle);
+            Handle = IntPtr.Zero;
+        }
+
+        Count = Math.Max(1, count);
+        ulong rawSize = (ulong)Count * (ulong)sizeof(T);
+        SizeInBytes = checked((uint)Math.Max(4UL, (rawSize + 3UL) & ~3UL));
+
+        var info = new SDL.GPUBufferCreateInfo { Usage = Usage, Size = SizeInBytes };
+        Handle = Assert.SdlPointer(SDL.CreateGPUBuffer(_ctx.Device, in info));
+        if (!string.IsNullOrEmpty(_label))
+            SDL.SetGPUBufferName(_ctx.Device, Handle, _label);
+    }
+
+    public bool EnsureCapacity(int neededCount)
+    {
+        if (neededCount <= Count && Handle != IntPtr.Zero)
+            return false;
+
+        Allocate(neededCount);
+        return true;
+    }
+
+    public void Upload(ReadOnlySpan<T> data, uint dstOffsetElements = 0)
+    {
+        if (data.IsEmpty)
+            return;
+
+        ReadOnlySpan<byte> bytes = MemoryMarshal.AsBytes(data);
+        uint dstOffsetBytes = checked(dstOffsetElements * (uint)sizeof(T));
+        uint byteSize = checked((uint)bytes.Length);
+
+        _ctx.Upload(bytes, (pass, transfer) =>
+        {
+            var source = new SDL.GPUTransferBufferLocation { TransferBuffer = transfer };
+            var dest = new SDL.GPUBufferRegion { Buffer = Handle, Offset = dstOffsetBytes, Size = byteSize };
+            SDL.UploadToGPUBuffer(pass, in source, in dest, false);
+        });
+    }
+
+    internal SDL.GPUStorageBufferReadWriteBinding AsReadWriteBinding(bool cycle = false) => new()
+    {
+        Buffer = Handle,
+        Cycle = cycle ? (byte)1 : (byte)0
+    };
 
     public void Dispose()
     {

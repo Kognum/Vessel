@@ -6,7 +6,7 @@
 cbuffer PresentUniforms : register(b0, space3) {
     float exposure;
     uint tonemappingMode;
-    uint encodeSrgb;
+    uint _pad;
     float gamma;
 };
 
@@ -82,7 +82,5 @@ float3 linearToSrgb(float3 color) {
 
 float4 main(FragmentInput input) : SV_Target0 {
     float3 color = applyTonemapping(texScene.SampleLevel(texSceneSampler, input.uv, 0.0).rgb);
-    // UNORM swapchains need display encoding; sRGB attachments do it in hardware.
-    if (encodeSrgb != 0u) color = linearToSrgb(color);
-    return float4(color, 1.0);
+    return float4(linearToSrgb(color), 1.0);
 }

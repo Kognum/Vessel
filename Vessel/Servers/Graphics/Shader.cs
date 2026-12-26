@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using SDL3;
 using Vessel.Helper;
 using Vessel.Servers.Graphics;
@@ -6,16 +7,16 @@ namespace Vessel.Servers;
 
 public static partial class GraphicsServer
 {
-    internal static unsafe IntPtr LoadShader(string name, SDL.GPUShaderStage stage, uint samplers, uint uniforms)
+    private static (SDL.GPUShaderFormat Format, string Extension, string Entrypoint) SelectShaderFormat()
     {
         var formats = SDL.GetGPUShaderFormats(Context.Device);
-        var format = 
-            (formats & SDL.GPUShaderFormat.SPIRV) != 0 ? 
+        var format =
+            (formats & SDL.GPUShaderFormat.SPIRV) != 0 ?
                 SDL.GPUShaderFormat.SPIRV :
-                (formats & SDL.GPUShaderFormat.DXIL) != 0 ? 
-                    SDL.GPUShaderFormat.DXIL : 
+                (formats & SDL.GPUShaderFormat.DXIL) != 0 ?
+                    SDL.GPUShaderFormat.DXIL :
                     SDL.GPUShaderFormat.MSL;
-        
+
         string extension = format switch
         {
             SDL.GPUShaderFormat.SPIRV => "spv",
@@ -23,7 +24,15 @@ public static partial class GraphicsServer
             SDL.GPUShaderFormat.MSL => "msl",
             _ => throw new ArgumentOutOfRangeException(null, "Shader format is not valid.")
         };
-        
+
+        string entrypoint = format == SDL.GPUShaderFormat.MSL ? "main0" : "main";
+        return (format, extension, entrypoint);
+    }
+
+    internal static unsafe IntPtr LoadShader(string name, SDL.GPUShaderStage stage, uint samplers, uint uniforms)
+    {
+        var (format, extension, entrypoint) = SelectShaderFormat();
+
         string resourceName = $"Vessel.Shaders.{name}.{extension}";
         using Stream stream = typeof(GraphicsServer).Assembly.GetManifestResourceStream(resourceName)
             ?? throw new FileNotFoundException($"Embedded shader resource '{resourceName}' not found.");
@@ -41,16 +50,67 @@ public static partial class GraphicsServer
                 Stage = stage,
                 NumSamplers = samplers,
                 NumUniformBuffers = uniforms,
-                Entrypoint = format == SDL.GPUShaderFormat.MSL ? "main0" : "main"
+                Entrypoint = entrypoint
             };
             return Assert.SdlPointer(SDL.CreateGPUShader(Context.Device, in info));
+        }
+    }
+
+    internal static unsafe IntPtr CreateComputePipeline(
+        string name,
+        uint threadCountX,
+        uint threadCountY = 1,
+        uint threadCountZ = 1,
+        uint samplers = 0,
+        uint readonlyStorageTextures = 0,
+        uint readonlyStorageBuffers = 0,
+        uint readwriteStorageTextures = 0,
+        uint readwriteStorageBuffers = 0,
+        uint uniformBuffers = 0)
+    {
+        var (format, extension, entrypoint) = SelectShaderFormat();
+
+        string resourceName = $"Vessel.Shaders.{name}.{extension}";
+        using Stream stream = typeof(GraphicsServer).Assembly.GetManifestResourceStream(resourceName)
+            ?? throw new FileNotFoundException($"Embedded shader resource '{resourceName}' not found.");
+
+        byte[] code = new byte[stream.Length];
+        stream.ReadExactly(code);
+
+        IntPtr entryPtr = Marshal.StringToCoTaskMemUTF8(entrypoint);
+        try
+        {
+            fixed (byte* codePointer = code)
+            {
+                var info = new SDL.GPUComputePipelineCreateInfo
+                {
+                    Code = (IntPtr)codePointer,
+                    CodeSize = (nuint)code.Length,
+                    Entrypoint = entryPtr,
+                    Format = format,
+                    NumSamplers = samplers,
+                    NumReadonlyStorageTextures = readonlyStorageTextures,
+                    NumReadonlyStorageBuffers = readonlyStorageBuffers,
+                    NumReadwriteStorageTextures = readwriteStorageTextures,
+                    NumReadwriteStorageBuffers = readwriteStorageBuffers,
+                    NumUniformBuffers = uniformBuffers,
+                    ThreadcountX = threadCountX,
+                    ThreadcountY = threadCountY,
+                    ThreadcountZ = threadCountZ
+                };
+                return Assert.SdlPointer(SDL.CreateGPUComputePipeline(Context.Device, in info));
+            }
+        }
+        finally
+        {
+            Marshal.FreeCoTaskMem(entryPtr);
         }
     }
 
     private static readonly SDL.GPUBufferBinding[] _singleVertexBinding = new SDL.GPUBufferBinding[1];
     private static readonly SDL.GPUTextureSamplerBinding[] _singleSamplerBinding = new SDL.GPUTextureSamplerBinding[1];
     private static readonly SDL.GPUTextureSamplerBinding[] _gbufferSamplers = new SDL.GPUTextureSamplerBinding[4];
-    private static readonly SDL.GPUTextureSamplerBinding[] _compositeSamplers = new SDL.GPUTextureSamplerBinding[8];
+    private static readonly SDL.GPUTextureSamplerBinding[] _compositeSamplers = new SDL.GPUTextureSamplerBinding[10];
 
     private static unsafe IntPtr CreateShaderPipeline(
         string vertex,
@@ -172,6 +232,11 @@ public static partial class GraphicsServer
         SDL.PushGPUVertexUniformData(command, slot, (IntPtr)(&value), (uint)sizeof(T));
     private static unsafe void PushFragment<T>(IntPtr command, T value, uint slot = 0) where T : unmanaged => 
         SDL.PushGPUFragmentUniformData(command, slot, (IntPtr)(&value), (uint)sizeof(T));
+    internal static unsafe void PushCompute<T>(IntPtr command, in T value, uint slot = 0) where T : unmanaged
+    {
+        fixed (T* ptr = &value)
+            SDL.PushGPUComputeUniformData(command, slot, (IntPtr)ptr, (uint)sizeof(T));
+    }
 
     private static void BindMesh(IntPtr pass, GpuMesh mesh)
     {

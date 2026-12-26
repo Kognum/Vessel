@@ -39,7 +39,9 @@ cbuffer CompositeUniforms : register(b0, space3) {
     float4 backgroundColor;
     float4 ambientLightColor;
     uint ambientLightSource;
-    float3 _ambientPad;
+    uint giEnabled;
+    float giIntensity;
+    float _ambientPad;
     GpuLight lights[MAX_LIGHTS];
     column_major float4x4 spotShadowMatrices[MAX_SPOT_SHADOWS];
 };
@@ -67,6 +69,12 @@ SamplerState texEmissiveSampler : register(s6, space2);
 
 Texture2D<float4> prefilteredEnvMap : register(t7, space2);
 SamplerState prefilteredEnvSampler : register(s7, space2);
+
+Texture2D<float4> texGi : register(t8, space2);
+SamplerState texGiSampler : register(s8, space2);
+
+Texture2D<float> texGiSkyVis : register(t9, space2);
+SamplerState texGiSkyVisSampler : register(s9, space2);
 
 struct FragmentInput {
     float4 position : SV_Position;
@@ -207,7 +215,7 @@ float2 envBRDFApprox(float roughness, float NdotV) {
     return float2(-1.04, 1.04) * a004 + r.zw;
 }
 
-float3 specularEnvironment(float3 N, float3 V, float roughness, float3 F0, float NdotV) {
+float3 sampleSpecularSky(float3 N, float3 V, float roughness) {
     if (hasEnvironment == 0u || ambientLightSource == AMBIENT_COLOR) {
         return float3(0.0, 0.0, 0.0);
     }
@@ -216,9 +224,7 @@ float3 specularEnvironment(float3 N, float3 V, float roughness, float3 F0, float
     float2 envUV = float2(atan2(R.z, R.x) / (2.0 * PI) + 0.5,
                           clamp(acos(clamp(R.y, -1.0, 1.0)) / PI, 0.001, 0.999));
     const float MAX_REFLECTION_LOD = 5.0;
-    float3 prefiltered = prefilteredEnvMap.SampleLevel(prefilteredEnvSampler, envUV, roughness * MAX_REFLECTION_LOD).rgb;
-    float2 brdf = envBRDFApprox(roughness, NdotV);
-    return max(prefiltered * (F0 * brdf.x + brdf.y), float3(0.0, 0.0, 0.0)) * ambientIntensity;
+    return max(prefilteredEnvMap.SampleLevel(prefilteredEnvSampler, envUV, roughness * MAX_REFLECTION_LOD).rgb, float3(0.0, 0.0, 0.0)) * ambientIntensity;
 }
 
 float3 octDecode(float2 f) {
@@ -228,6 +234,53 @@ float3 octDecode(float2 f) {
     n.x += n.x >= 0.0 ? -t : t;
     n.y += n.y >= 0.0 ? -t : t;
     return normalize(n);
+}
+
+float4 gatherGi(float2 uv, float3 normal, float viewDepth) {
+    uint giW, giH;
+    texGi.GetDimensions(giW, giH);
+    float2 giSize = float2(giW, giH);
+
+    uint gbW, gbH;
+    texDepth.GetDimensions(gbW, gbH);
+    float2 gbDims = float2(gbW, gbH);
+
+    float2 p = uv * giSize - float2(0.5, 0.5);
+    int2 base = int2(floor(p));
+    float2 f = frac(p);
+    float3 light = float3(0.0, 0.0, 0.0);
+    float skyVis = 0.0;
+    float total = 0.0;
+
+    for (int y = 0; y < 2; y++) {
+        for (int x = 0; x < 2; x++) {
+            int2 tap = clamp(base + int2(x, y), int2(0, 0), int2(giW, giH) - int2(1, 1));
+            float2 tapUv = (float2(tap) + 0.5) / giSize;
+            int2 gbPixel = clamp(int2(tapUv * gbDims), int2(0, 0), int2(gbW, gbH) - int2(1, 1));
+            float2 gbUv = (float2(gbPixel) + 0.5) / gbDims;
+            float d = texDepth.SampleLevel(texDepthSampler, gbUv, 0.0);
+            if (d >= 1.0) { continue; }
+            float z = -reconstruct_view_pos(gbUv, d).z;
+            float3 n = octDecode(texNormal.SampleLevel(texNormalSampler, gbUv, 0.0).xy);
+            float4 tapGi = texGi.SampleLevel(texGiSampler, tapUv, 0.0);
+            float tapSky = texGiSkyVis.SampleLevel(texGiSkyVisSampler, tapUv, 0.0);
+            float covW = max(1e-3, tapGi.a);
+            float2 bilinear = lerp(float2(1.0, 1.0) - f, f, float2(float(x), float(y)));
+            float w = bilinear.x * bilinear.y * covW * pow(max(0.0, dot(n, normal)), 16.0)
+                    * exp(-abs(z - viewDepth) / max(0.02, viewDepth * 0.01));
+            light += tapGi.rgb * w;
+            skyVis += tapSky * w;
+            total += w;
+        }
+    }
+    if (total < 1e-6) {
+        int2 fallbackTap = clamp(int2(uv * giSize), int2(0, 0), int2(giW, giH) - int2(1, 1));
+        float2 fallbackUv = (float2(fallbackTap) + 0.5) / giSize;
+        return float4(
+            texGi.SampleLevel(texGiSampler, fallbackUv, 0.0).rgb,
+            texGiSkyVis.SampleLevel(texGiSkyVisSampler, fallbackUv, 0.0));
+    }
+    return float4(light / total, skyVis / total);
 }
 
 float3 evaluateBrdf(float3 albedo, float roughness, float metalness, float specular, float3 N, float3 V, float3 L, float3 radiance) {
@@ -330,8 +383,25 @@ float3 shadePixel(float2 uv) {
     float3 F0 = lerp(float3(0.08 * specular, 0.08 * specular, 0.08 * specular), albedo, metalness);
     float3 F = F0 + (max(float3(1.0 - roughness, 1.0 - roughness, 1.0 - roughness), F0) - F0) * pow(1.0 - NdotV, 5.0);
     float3 kD = (1.0 - F) * (1.0 - metalness);
-    float3 ambientLight = albedo * kD * diffuseEnvironment(N)
-        + specularEnvironment(N, V, roughness, F0, NdotV) * lerp(0.25, 1.0, specularShadow);
+    float2 brdf = envBRDFApprox(roughness, NdotV);
+    float3 specBrdf = max(F0 * brdf.x + brdf.y, float3(0.0, 0.0, 0.0));
+    float3 diffuseIndirect;
+    float3 specularIndirect;
+    if (giEnabled != 0u) {
+        float4 giSample = gatherGi(uv, N, -viewPos.z);
+        float3 giIrr = giSample.rgb * giIntensity;
+        float skyVis = saturate(giSample.a);
+        float3 skySpec = sampleSpecularSky(N, V, roughness);
+        float skySpecWeight = (hasEnvironment != 0u && ambientLightSource != AMBIENT_COLOR)
+            ? saturate(skyVis * (1.0 - roughness * roughness))
+            : 0.0;
+        diffuseIndirect = giIrr;
+        specularIndirect = lerp(giIrr, skySpec, skySpecWeight) * specBrdf;
+    } else {
+        diffuseIndirect = diffuseEnvironment(N);
+        specularIndirect = sampleSpecularSky(N, V, roughness) * specBrdf * lerp(0.25, 1.0, specularShadow);
+    }
+    float3 ambientLight = albedo * kD * diffuseIndirect + specularIndirect;
     return directLight + ambientLight + emissive;
 }
 

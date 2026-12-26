@@ -54,12 +54,23 @@ public static unsafe partial class Inspector
             return;
 
         ImGui.SliderFloat("Render Scale", ref GraphicsServer.RenderScale, 0.1f, 2f, "%.2f");
-        ImGui.SliderFloat("FSR Sharpness", ref GraphicsServer.FsrSharpness, 0f, 1f, "%.2f");
+        ImGui.SliderFloat("FSR Sharpness", ref GraphicsServer.FsrSharpness, 0.25f, 1f, "%.2f");
         ImGui.DragFloat("SMAA Threshold", ref GraphicsServer.SmaaThreshold, 0.005f, 0.001f, 1f);
 
         ImGui.Separator();
         
         ImGui.SliderFloat("Gamma", ref GraphicsServer.Gamma, 0f, 2f, "%.2f");
+
+        ImGui.Separator();
+
+        ImGui.Checkbox("GI Enabled", ref GraphicsServer.GiEnabled);
+        if (GraphicsServer.GiEnabled)
+        {
+            ImGui.SliderFloat("GI Intensity", ref GraphicsServer.GiIntensity, 0f, 4f, "%.2f");
+            ImGui.SliderInt("GI Samples / Surfel", ref GraphicsServer.GiSamplesPerSurfel, 1, 32);
+            if (ImGui.Button("Reset GI Surfels"))
+                GraphicsServer.ResetGi();
+        }
     }
 
     private static void DrawWorldSettings()

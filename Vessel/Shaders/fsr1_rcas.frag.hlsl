@@ -1,7 +1,7 @@
 cbuffer FsrRcasUniforms : register(b0, space3) {
     float4 outputSize; // xy = dims, zw = 1 / dims
-    float sharpness;   // exp2(-stops), where 0.0 stops = max sharpness
-    uint encodeSrgb;
+    float sharpness;   // exp2(-stops), where 0.0 stops = max sharpness; < 0 = bilinear passthrough
+    uint decodeSrgb;
     float2 _pad;
 };
 
@@ -19,15 +19,21 @@ float3 fetchTexel(int2 p) {
     return texInput.SampleLevel(texInputSampler, (float2(c) + 0.5) * outputSize.zw, 0.0).rgb;
 }
 
-float3 linearToSrgb(float3 color) {
-    float3 low = color * 12.92;
-    float3 high = 1.055 * pow(max(color, float3(0.0, 0.0, 0.0)), 1.0 / 2.4) - 0.055;
-    return float3(color.r <= 0.0031308 ? low.r : high.r,
-                  color.g <= 0.0031308 ? low.g : high.g,
-                  color.b <= 0.0031308 ? low.b : high.b);
+float3 srgbToLinear(float3 color) {
+    float3 low = color / 12.92;
+    float3 high = pow(max((color + 0.055) / 1.055, float3(0.0, 0.0, 0.0)), 2.4);
+    return float3(color.r <= 0.04045 ? low.r : high.r,
+                  color.g <= 0.04045 ? low.g : high.g,
+                  color.b <= 0.04045 ? low.b : high.b);
 }
 
 float4 main(FragmentInput input) : SV_Target0 {
+    if (sharpness < 0.0) {
+        float3 color = texInput.SampleLevel(texInputSampler, input.uv, 0.0).rgb;
+        if (decodeSrgb != 0u) color = srgbToLinear(color);
+        return float4(color, 1.0);
+    }
+
     int2 p = int2(input.uv * outputSize.xy);
 
     //    b
@@ -66,6 +72,6 @@ float4 main(FragmentInput input) : SV_Target0 {
     float rcpL = 1.0 / (4.0 * lobe + 1.0);
     float3 color = saturate((lobe * (b + d + f + h) + e) * rcpL);
 
-    if (encodeSrgb != 0u) color = linearToSrgb(color);
+    if (decodeSrgb != 0u) color = srgbToLinear(color);
     return float4(color, 1.0);
 }

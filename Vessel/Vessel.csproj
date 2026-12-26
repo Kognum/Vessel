@@ -37,7 +37,11 @@
     </Target>
 
     <ItemGroup> <!-- For SMAA Precomputed Textures -->
-        <EmbeddedResource Include="Servers/Graphics/Resources/*.bin" LogicalName="Vessel.Resources.%(Filename)%(Extension)" />
+        <EmbeddedResource Include="Servers/Graphics/PostProcessing/Resources/*.bin" LogicalName="Vessel.Resources.%(Filename)%(Extension)" />
+    </ItemGroup>
+
+    <ItemGroup> <!-- For GI Blue Noise Texture -->
+        <EmbeddedResource Include="Servers/Graphics/Gi/Resources/blue_noise.png" LogicalName="Vessel.Resources.blue_noise.png" />
     </ItemGroup>
     
 </Project>

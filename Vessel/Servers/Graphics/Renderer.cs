@@ -62,7 +62,9 @@ internal struct CompositeUniforms
     public Vector4 BackgroundColor;
     public Vector4 AmbientLightColor;
     public uint AmbientLightSource;
-    public Vector3 AmbientPadding;
+    public uint GiEnabled;
+    public float GiIntensity;
+    public float AmbientPadding;
     public GpuLightArray Lights;
     public SpotShadowMatrixArray SpotShadowMatrices;
 }
@@ -72,7 +74,7 @@ internal struct PresentUniforms
 {
     public float Exposure;
     public uint TonemappingMode;
-    public uint EncodeSrgb;
+    public uint Padding;
     public float Gamma;
 }
 
@@ -101,7 +103,7 @@ public static partial class GraphicsServer
     private static IntPtr _gbufferPipeline, _doubleSidedPipeline, _compositePipeline, _presentPipeline;
     private static GpuTexture _white = null!;
     private static GpuTexture _flatNormal = null!;
-    private static GpuTexture? _depth, _normal, _albedo, _emissive, _sceneHdr;
+    private static GpuTexture? _depth, _normal, _albedo, _emissive, _sceneHdr, _sceneLdr;
     private static CpuTexture? _cachedEnvironmentTexture;
     private static GpuTexture? _gpuEnvironmentTexture;
     private static GpuTexture? _gpuEnvironmentPrefiltered;
@@ -128,7 +130,7 @@ public static partial class GraphicsServer
             "fullscreen.vert", "composite.frag",
             [SDL.GPUTextureFormat.R16G16B16A16Float],
             false, mesh: false,
-            vertexUniforms: 0u, fragmentSamplers: 8u, fragmentUniforms: 1u);
+            vertexUniforms: 0u, fragmentSamplers: 10u, fragmentUniforms: 1u);
         _presentPipeline = CreateShaderPipeline(
             "fullscreen.vert", "present.frag",
             [SDL.GPUTextureFormat.R8G8B8A8Unorm],
@@ -136,6 +138,7 @@ public static partial class GraphicsServer
             vertexUniforms: 0u, fragmentSamplers: 1u, fragmentUniforms: 1u);
 
         InitializeShadows();
+        InitializeGi();
         InitializeAntiAliasing(swapchainFormat);
         InitializeUpscaling(swapchainFormat);
         InitializeColorCorrection();
@@ -166,6 +169,8 @@ public static partial class GraphicsServer
         _emissive = null;
         _sceneHdr?.Dispose();
         _sceneHdr = null;
+        _sceneLdr?.Dispose();
+        _sceneLdr = null;
 
         _gpuEnvironmentTexture?.Dispose();
         _gpuEnvironmentTexture = null;
@@ -180,6 +185,7 @@ public static partial class GraphicsServer
         _flatNormal = null!;
 
         ShutdownShadows();
+        CleanupGi();
         CleanupAntiAliasing();
         CleanupUpscaling();
         CleanupColorCorrection();
@@ -262,12 +268,14 @@ public static partial class GraphicsServer
         _albedo?.Dispose();
         _emissive?.Dispose();
         _sceneHdr?.Dispose();
+        _sceneLdr?.Dispose();
 
         _depth = new(Context, width, height, SDL.GPUTextureFormat.D32Float, SDL.GPUTextureUsageFlags.DepthStencilTarget | SDL.GPUTextureUsageFlags.Sampler);
         _normal = new(Context, width, height, SDL.GPUTextureFormat.R16G16B16A16Float, SDL.GPUTextureUsageFlags.ColorTarget | SDL.GPUTextureUsageFlags.Sampler);
         _albedo = new(Context, width, height, SDL.GPUTextureFormat.R8G8B8A8Unorm, SDL.GPUTextureUsageFlags.ColorTarget | SDL.GPUTextureUsageFlags.Sampler);
         _emissive = new(Context, width, height, SDL.GPUTextureFormat.R16G16B16A16Float, SDL.GPUTextureUsageFlags.ColorTarget | SDL.GPUTextureUsageFlags.Sampler);
         _sceneHdr = new(Context, width, height, SDL.GPUTextureFormat.R16G16B16A16Float, SDL.GPUTextureUsageFlags.ColorTarget | SDL.GPUTextureUsageFlags.Sampler, filter: SDL.GPUFilter.Linear);
+        _sceneLdr = new(Context, width, height, SDL.GPUTextureFormat.R8G8B8A8Unorm, SDL.GPUTextureUsageFlags.ColorTarget | SDL.GPUTextureUsageFlags.Sampler, filter: SDL.GPUFilter.Linear, addressMode: SDL.GPUSamplerAddressMode.ClampToEdge);
     }
 
     public static void Draw()
@@ -292,9 +300,10 @@ public static partial class GraphicsServer
         int renderWidth = Math.Max(1, (int)MathF.Round(width * renderScale));
         int renderHeight = Math.Max(1, (int)MathF.Round(height * renderScale));
         ResizeRenderTargets(renderWidth, renderHeight);
+        ResizeGiTargets(renderWidth, renderHeight);
         ResizeAntiAliasingTargets(Math.Min(renderWidth, (int)width), Math.Min(renderHeight, (int)height));
         ResizeUpscalingTargets((int)width, (int)height);
-        ResizeColorCorrectionTargets(Math.Min(renderWidth, (int)width), Math.Min(renderHeight, (int)height));
+        ResizeColorCorrectionTargets(renderWidth, renderHeight);
 
         ref var camera = ref GetCurrentCamera(out Entity cameraEntity);
         camera.Aspect = (float)width / height;
@@ -325,8 +334,10 @@ public static partial class GraphicsServer
         ExecuteSpotShadows(in frame);
         
         DrawGBuffer(in frame);
+        ExecuteGi(in frame);
         DrawLighting(ref frame);
         DrawPresent(in frame);
+        
         DrawColorCorrection(in frame);
         DrawAntiAliasing(in frame);
         DrawUpscale(in frame);
@@ -457,6 +468,8 @@ public static partial class GraphicsServer
         uniforms.BackgroundColor = new Vector4(env.BackgroundColor, 1f);
         uniforms.AmbientLightColor = new Vector4(env.AmbientLightColor, 1f);
         uniforms.AmbientLightSource = (uint)env.AmbientLightSource;
+        uniforms.GiEnabled = (GiEnabled && _giOutput != null) ? 1u : 0u;
+        uniforms.GiIntensity = MathF.Max(0f, GiIntensity);
 
         PushFragment(frame.Command, uniforms);
 
@@ -468,6 +481,8 @@ public static partial class GraphicsServer
         _compositeSamplers[5] = _spotShadowMapArray.Binding;
         _compositeSamplers[6] = _emissive!.Binding;
         _compositeSamplers[7] = (_gpuEnvironmentPrefiltered ?? _white).Binding;
+        _compositeSamplers[8] = (_giOutput ?? _white).Binding;
+        _compositeSamplers[9] = (_giSkyVis ?? _white).Binding;
         SDL.BindGPUFragmentSamplers(pass, 0, _compositeSamplers, (uint)_compositeSamplers.Length);
         SDL.DrawGPUPrimitives(pass, 3, 1, 0, 0);
         SDL.EndGPURenderPass(pass);
@@ -484,7 +499,6 @@ public static partial class GraphicsServer
         {
             Exposure = MathF.Max(0f, env.TonemappingExposure),
             TonemappingMode = (uint)env.Tonemapping,
-            EncodeSrgb = (_encodeSrgb && RenderScale > 1f && _gpuLutTexture == null) ? 1u : 0u, // SMAA doesn't like HDR, so were skipping when it is active
             Gamma = MathF.Max(1e-4f, Gamma)
         };
         PushFragment(frame.Command, uniforms);

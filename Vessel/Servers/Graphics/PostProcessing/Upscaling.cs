@@ -20,7 +20,7 @@ internal struct FsrRcasUniforms
 {
     public Vector4 OutputSize;
     public float Sharpness;
-    public uint EncodeSrgb;
+    public uint DecodeSrgb;
     public Vector2 Padding;
 }
 
@@ -79,24 +79,44 @@ public static partial class GraphicsServer
         if (RenderScale >= 1f)
         {
             var scene = RenderScale > 1f ? _sceneLdr! : _sceneAa!;
-            var blit = new SDL.GPUBlitInfo
+            if (_encodeSrgb)
             {
-                Source = new SDL.GPUBlitRegion
+                var blit = new SDL.GPUBlitInfo
                 {
-                    Texture = scene.Handle,
-                    W = (uint)scene.Width,
-                    H = (uint)scene.Height
-                },
-                Destination = new SDL.GPUBlitRegion
+                    Source = new SDL.GPUBlitRegion
+                    {
+                        Texture = scene.Handle,
+                        W = (uint)scene.Width,
+                        H = (uint)scene.Height
+                    },
+                    Destination = new SDL.GPUBlitRegion
+                    {
+                        Texture = frame.Swapchain,
+                        W = (uint)frame.Width,
+                        H = (uint)frame.Height
+                    },
+                    LoadOp = SDL.GPULoadOp.DontCare,
+                    Filter = SDL.GPUFilter.Linear
+                };
+                SDL.BlitGPUTexture(frame.Command, in blit);
+            }
+            else
+            {
+                var outputTarget = ColorTarget(frame.Swapchain);
+                var pass = Assert.SdlPointer(SDL.BeginGPURenderPass(frame.Command, (IntPtr)(&outputTarget), 1, IntPtr.Zero));
+                SDL.BindGPUGraphicsPipeline(pass, _fsrRcasPipeline);
+                var passthroughUniforms = new FsrRcasUniforms
                 {
-                    Texture = frame.Swapchain,
-                    W = (uint)frame.Width,
-                    H = (uint)frame.Height
-                },
-                LoadOp = SDL.GPULoadOp.DontCare,
-                Filter = SDL.GPUFilter.Linear
-            };
-            SDL.BlitGPUTexture(frame.Command, in blit);
+                    OutputSize = new Vector4(frame.Width, frame.Height, 1f / frame.Width, 1f / frame.Height),
+                    Sharpness = -1f,
+                    DecodeSrgb = 1u
+                };
+                PushFragment(frame.Command, passthroughUniforms);
+                _singleSamplerBinding[0] = scene.Binding;
+                SDL.BindGPUFragmentSamplers(pass, 0, _singleSamplerBinding, 1);
+                SDL.DrawGPUPrimitives(pass, 3, 1, 0, 0);
+                SDL.EndGPURenderPass(pass);
+            }
         }
         else
         {
@@ -124,7 +144,7 @@ public static partial class GraphicsServer
             {
                 OutputSize = new Vector4(frame.Width, frame.Height, 1f / frame.Width, 1f / frame.Height),
                 Sharpness = MathF.Pow(2f, -stops),
-                EncodeSrgb = _encodeSrgb ? 1u : 0u
+                DecodeSrgb = _encodeSrgb ? 0u : 1u
             };
             PushFragment(frame.Command, rcasUniforms);
             _singleSamplerBinding[0] = _fsrEasuTarget.Binding;
