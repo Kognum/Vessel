@@ -67,9 +67,17 @@ public static unsafe partial class Inspector
         if (GraphicsServer.GiEnabled)
         {
             ImGui.SliderFloat("GI Intensity", ref GraphicsServer.GiIntensity, 0f, 4f, "%.2f");
-            ImGui.SliderInt("GI Samples / Surfel", ref GraphicsServer.GiSamplesPerSurfel, 1, 32);
-            if (ImGui.Button("Reset GI Surfels"))
-                GraphicsServer.ResetGi();
+            ImGui.SliderInt("GI Surfel Samples", ref GraphicsServer.GiSamplesPerSurfel, 1, 32);
+            if (ImGui.Button("Reset Surfels")) GraphicsServer.ResetGi();
+        }
+
+        ImGui.Separator();
+
+        ImGui.Checkbox("Contact Shadows", ref GraphicsServer.ContactShadowsEnabled);
+        if (GraphicsServer.ContactShadowsEnabled)
+        {
+            ImGui.SliderFloat("Contact Distance", ref GraphicsServer.ContactShadowDistance, 0.05f, 2f, "%.2f");
+            ImGui.SliderFloat("Contact Thickness", ref GraphicsServer.ContactShadowThickness, 0.005f, 0.5f, "%.3f");
         }
     }
 

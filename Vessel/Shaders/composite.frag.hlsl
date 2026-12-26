@@ -41,7 +41,7 @@ cbuffer CompositeUniforms : register(b0, space3) {
     uint ambientLightSource;
     uint giEnabled;
     float giIntensity;
-    float _ambientPad;
+    uint contactShadowsEnabled;
     GpuLight lights[MAX_LIGHTS];
     column_major float4x4 spotShadowMatrices[MAX_SPOT_SHADOWS];
 };
@@ -75,6 +75,9 @@ SamplerState texGiSampler : register(s8, space2);
 
 Texture2D<float> texGiSkyVis : register(t9, space2);
 SamplerState texGiSkyVisSampler : register(s9, space2);
+
+Texture2D<float> texContactShadow : register(t10, space2);
+SamplerState texContactShadowSampler : register(s10, space2);
 
 struct FragmentInput {
     float4 position : SV_Position;
@@ -344,6 +347,9 @@ float3 shadePixel(float2 uv) {
             float shadow = light.shadowIndex >= 0
                 ? sampleDirectionalShadowCascade(worldPos, N, -viewPos.z, NdotL)
                 : 1.0;
+            if (light.shadowIndex >= 0 && contactShadowsEnabled != 0u) {
+                shadow *= texContactShadow.SampleLevel(texContactShadowSampler, uv, 0.0);
+            }
             if (light.shadowIndex >= 0) {
                 specularShadow = min(specularShadow, shadow);
             }

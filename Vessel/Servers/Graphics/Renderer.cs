@@ -64,7 +64,7 @@ internal struct CompositeUniforms
     public uint AmbientLightSource;
     public uint GiEnabled;
     public float GiIntensity;
-    public float AmbientPadding;
+    public uint ContactShadowsEnabled;
     public GpuLightArray Lights;
     public SpotShadowMatrixArray SpotShadowMatrices;
 }
@@ -130,7 +130,7 @@ public static partial class GraphicsServer
             "fullscreen.vert", "composite.frag",
             [SDL.GPUTextureFormat.R16G16B16A16Float],
             false, mesh: false,
-            vertexUniforms: 0u, fragmentSamplers: 10u, fragmentUniforms: 1u);
+            vertexUniforms: 0u, fragmentSamplers: 11u, fragmentUniforms: 1u);
         _presentPipeline = CreateShaderPipeline(
             "fullscreen.vert", "present.frag",
             [SDL.GPUTextureFormat.R8G8B8A8Unorm],
@@ -138,6 +138,7 @@ public static partial class GraphicsServer
             vertexUniforms: 0u, fragmentSamplers: 1u, fragmentUniforms: 1u);
 
         InitializeShadows();
+        InitializeContactShadows();
         InitializeGi();
         InitializeAntiAliasing(swapchainFormat);
         InitializeUpscaling(swapchainFormat);
@@ -185,6 +186,7 @@ public static partial class GraphicsServer
         _flatNormal = null!;
 
         ShutdownShadows();
+        CleanupContactShadows();
         CleanupGi();
         CleanupAntiAliasing();
         CleanupUpscaling();
@@ -301,6 +303,7 @@ public static partial class GraphicsServer
         int renderHeight = Math.Max(1, (int)MathF.Round(height * renderScale));
         ResizeRenderTargets(renderWidth, renderHeight);
         ResizeGiTargets(renderWidth, renderHeight);
+        ResizeContactShadowTargets(renderWidth, renderHeight);
         ResizeAntiAliasingTargets(Math.Min(renderWidth, (int)width), Math.Min(renderHeight, (int)height));
         ResizeUpscalingTargets((int)width, (int)height);
         ResizeColorCorrectionTargets(renderWidth, renderHeight);
@@ -335,6 +338,7 @@ public static partial class GraphicsServer
         
         DrawGBuffer(in frame);
         ExecuteGi(in frame);
+        ExecuteContactShadows(in frame);
         DrawLighting(ref frame);
         DrawPresent(in frame);
         
@@ -470,6 +474,7 @@ public static partial class GraphicsServer
         uniforms.AmbientLightSource = (uint)env.AmbientLightSource;
         uniforms.GiEnabled = (GiEnabled && _giOutput != null) ? 1u : 0u;
         uniforms.GiIntensity = MathF.Max(0f, GiIntensity);
+        uniforms.ContactShadowsEnabled = (ContactShadowsEnabled && frame.CsmEnabled && _contactShadow != null) ? 1u : 0u;
 
         PushFragment(frame.Command, uniforms);
 
@@ -483,6 +488,7 @@ public static partial class GraphicsServer
         _compositeSamplers[7] = (_gpuEnvironmentPrefiltered ?? _white).Binding;
         _compositeSamplers[8] = (_giOutput ?? _white).Binding;
         _compositeSamplers[9] = (_giSkyVis ?? _white).Binding;
+        _compositeSamplers[10] = (_contactShadow ?? _white).Binding;
         SDL.BindGPUFragmentSamplers(pass, 0, _compositeSamplers, (uint)_compositeSamplers.Length);
         SDL.DrawGPUPrimitives(pass, 3, 1, 0, 0);
         SDL.EndGPURenderPass(pass);

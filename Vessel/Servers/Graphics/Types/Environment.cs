@@ -31,7 +31,7 @@ public struct Environment
 
     public CpuTexture? ColorGradingLut = null;
     
-    // TODO fog, dof, bloom, gi, sss
+    // TODO fog, dof, bloom, sss
     
     public Environment() { }
 }
