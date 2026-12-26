@@ -17,5 +17,4 @@ public partial class World
     public float TimeScale = 1.0f;
 
     public Environment Environment = new ();
-    public string? SourcePath { get; internal set; }
 }

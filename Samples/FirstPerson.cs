@@ -45,7 +45,7 @@ GltfReader.Presets.Environments.Add("default", new Environment
     AmbientLightSource = AmbientLightSource.Sky,
 });
 
-// Setup First Person Player
+// Setup Character Controller
 GltfReader.Presets.Prefabs.Add("firstperson", [
     new TransformComponent(),
     new KinematicBodyComponent
@@ -121,8 +121,9 @@ GltfReader.Presets.Prefabs.Add("firstperson", [
 
 // Load Map
 GraphicsServer.TextureFiltering = SDL.GPUFilter.Nearest;
-string de_dust2 = Path.Combine(entryPointDir, "Resources", "dust.glb");
-var world = GltfReader.Load(de_dust2);
 
-Game.CurrentWorld = world; 
+string de_dust2 = Path.Combine(entryPointDir, "Resources", "de_dust2.glb");
+HotReloader.WatchFor(de_dust2, 
+    onReload: (path) => Game.CurrentWorld = GltfReader.Load(path));
+
 Game.Run();

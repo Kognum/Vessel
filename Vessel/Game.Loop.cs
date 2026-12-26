@@ -42,7 +42,7 @@ public static partial class Game
     {
         Input.Reset();
 #if DEBUG
-        GltfReader.CheckHotReload();
+        HotReloader.Check();
 #endif
     }
     static void Event(SDL.Event e)
