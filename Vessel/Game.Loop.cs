@@ -16,6 +16,7 @@ public static partial class Game
         
         Input.Initialize(Window);
         GraphicsServer.Initialize(Window);
+        PhysicsServer.Initialize();
 #if DEBUG
         Inspector.Initialize(GraphicsServer.Context);
 #endif
@@ -33,6 +34,7 @@ public static partial class Game
         Inspector.Cleanup();
 #endif
         GraphicsServer.Cleanup();
+        PhysicsServer.Cleanup();
         Input.Cleanup();
     }
 
@@ -82,7 +84,7 @@ public static partial class Game
     }
     
     private static double _physicsDeltaTimeAccumulator = 0d;
-    private const int MaxPhysicsUpdateSubsteps = 4;
+    internal const int MaxPhysicsUpdateSubsteps = 4;
     private static void UpdatePhysics(double deltaTime, out double physicsAlpha)
     {
         double physicsDeltaTime = 1d / Game.TargetPhysicsFps;
@@ -94,8 +96,7 @@ public static partial class Game
         {
             PhysicsUpdateWorldScripts(physicsDeltaTime);
             CurrentWorld.RunSystems(CallbackType.PhysicsUpdate);
-                
-            // TODO Physics
+            PhysicsServer.Step(physicsDeltaTime);
 
             _physicsDeltaTimeAccumulator -= physicsDeltaTime;
             steps++;

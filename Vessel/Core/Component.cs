@@ -124,23 +124,16 @@ public class ComponentPool<T> : IComponentPool
         if (!_sparse.TryGetValue(source, out int index)) return;
 
         var copy = Dense[index];
-        if (copy is MeshComponent mesh)
+        switch (copy)
         {
-            mesh.GpuBuffers = null;
-            if (mesh.Materials.Length > 0)
-            {
-                var materials = new MaterialData[mesh.Materials.Length];
-                for (int i = 0; i < mesh.Materials.Length; i++)
-                {
-                    materials[i] = mesh.Materials[i];
-                    materials[i].GpuDiffuseTexture = null;
-                    materials[i].GpuNormalTexture = null;
-                    materials[i].GpuMetallicRoughnessTexture = null;
-                    materials[i].GpuEmissiveTexture = null;
-                }
-                mesh.Materials = materials;
-            }
-            copy = (T)(object)mesh;
+            case MeshComponent mesh:
+                GraphicsServer.ResetMeshResources(ref mesh);
+                copy = (T)(object)mesh;
+                break;
+            case IPhysicsComponent physics:
+                PhysicsServer.ResetBodyResources(ref physics);
+                copy = (T)physics;
+                break;
         }
 
         ((ComponentPool<T>)destination).AddComponent(in copy, target);
@@ -172,11 +165,19 @@ public class ComponentPool<T> : IComponentPool
         if (_world is null) return;
         if (!_sparse.Remove(of, out int indexToRemove)) return;
 
-        if (Dense[indexToRemove] is MeshComponent mesh)
-            GraphicsServer.DisposeMeshResources(ref mesh);
-        else if (Dense[indexToRemove] is ScriptComponent removedScript)
-            if (_world.IsReady)
-                removedScript.OnSceneExit?.Invoke(of);
+        switch (Dense[indexToRemove])
+        {
+            case MeshComponent mesh:
+                GraphicsServer.DisposeMeshResources(ref mesh);
+                break;
+            case IPhysicsComponent physics:
+                PhysicsServer.DisposeBodyResources(ref physics);
+                break;
+            case ScriptComponent removedScript:
+                if (_world.IsReady)
+                    removedScript.OnSceneExit?.Invoke(of);
+                break;
+        }
 
         int lastIndex = Count - 1;
 

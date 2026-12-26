@@ -15,8 +15,8 @@
         <PackageReference Include="SDL3-CS" Version="3.4.20" />
         <PackageReference Include="SDL3-CS.Linux" Version="3.4.20" />
         <PackageReference Include="SixLabors.ImageSharp" Version="4.1.4" />
+        <PackageReference Include="Box3D" Version="0.1.0.20261216" />
     </ItemGroup>
-    
     <ItemGroup Condition="'$(Configuration)' == 'Debug'">
         <PackageReference Include="ImGui.NET" Version="1.91.6.1" />
     </ItemGroup>
@@ -31,16 +31,14 @@
             <EmbeddedResource Include="@(_CompiledShader)" LogicalName="Vessel.Shaders.%(Filename)%(Extension)" />
         </ItemGroup>
     </Target>
-
     <Target Name="CleanShaders" AfterTargets="Clean">
         <RemoveDir Directories="$(MSBuildProjectDirectory)/Shaders/Compiled" />
     </Target>
 
-    <ItemGroup> <!-- For SMAA Precomputed Textures -->
+    <ItemGroup> <!-- For SMAA, Precomputed Textures -->
         <EmbeddedResource Include="Servers/Graphics/PostProcessing/Resources/*.bin" LogicalName="Vessel.Resources.%(Filename)%(Extension)" />
     </ItemGroup>
-
-    <ItemGroup> <!-- For GI Blue Noise Texture -->
+    <ItemGroup> <!-- For GI, Blue Noise Texture -->
         <EmbeddedResource Include="Servers/Graphics/Gi/Resources/blue_noise.png" LogicalName="Vessel.Resources.blue_noise.png" />
     </ItemGroup>
     
