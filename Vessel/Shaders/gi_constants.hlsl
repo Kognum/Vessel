@@ -38,7 +38,7 @@ static const float LEARNING_RATE = 0.02;
 static const float PI = 3.141592653589793238462;
 
 // Baked GI occlusion and prefiltered environment mip settings
-static const float4 OCC_PARAMS = float4(0.5, 0.2, 0.25, 0.15);
+static const float4 OCC_PARAMS = float4(1.2, 0.2, 0.25, 0.15);
 static const float ENV_LOD = 2.0;
 
 // Scalar normal fields guarantee exact 32-byte stride across SPIR-V, DXIL, and MSL.

@@ -22,7 +22,7 @@ internal struct ContactShadowUniforms
 public static partial class GraphicsServer
 {
     public static bool ContactShadowsEnabled = true;
-    public static float ContactShadowDistance = 0.4f;
+    public static float ContactShadowDistance = 0.3f;
     public static float ContactShadowThickness = 0.1f;
 
     private const uint ContactShadowSteps = 16u;

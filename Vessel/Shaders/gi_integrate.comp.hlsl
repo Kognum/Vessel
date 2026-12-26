@@ -85,8 +85,7 @@ void update_surfel_depth2(
     uint surfelIndex,
     float2 uvIn,
     float dist,
-    float maxDepth,
-    bool fastExpand
+    float maxDepth
 ) {
     float2 uv = clamp(uvIn, float2(0.0, 0.0), float2(0.999, 0.999));
     uint tu = uint(SURFEL_DEPTH_TEXELS);
@@ -118,7 +117,7 @@ void update_surfel_depth2(
         next.w = max(next.w, next.y * next.y);
     } else {
         float kHit = 0.05;
-        float kMiss = fastExpand ? 0.10 : 0.01;
+        float kMiss = 0.01;
         float alpha = (dist > prev.x) ? kMiss : kHit;
         next = prev + alpha * (sampleVal - prev);
 
@@ -453,17 +452,9 @@ void main(uint3 id : SV_DispatchThreadID) {
     float sRad = surfel_radius_for_pos(s.posb.xyz, camPos.xyz);
     uint depthBase = surfel_depth_base_index(index);
     uint depthTexels = SURFEL_DEPTH_TEXELS * SURFEL_DEPTH_TEXELS;
-    bool hasStoredDepth = false;
-    float maxStoredDepth = 0.0;
     for (uint di = 0u; di < depthTexels; di = di + 1u) {
-        float4 dVal = surfelDepthRead[depthBase + di];
-        surfelDepthWrite[depthBase + di] = dVal;
-        if (dVal.w > 0.0) {
-            hasStoredDepth = true;
-            maxStoredDepth = max(maxStoredDepth, dVal.x);
-        }
+        surfelDepthWrite[depthBase + di] = surfelDepthRead[depthBase + di];
     }
-    bool depthNeedsExpand = hasStoredDepth && maxStoredDepth < sRad * 1.25;
 
     TangentBasis basis = getTangentBasis(surfel_normal(s));
     float3 nW = basis.n;
@@ -483,7 +474,7 @@ void main(uint3 id : SV_DispatchThreadID) {
     uint birthFrame = uint(s.posb.w);
     uint sinceBirth = frame - birthFrame;
 
-    if (!depthNeedsExpand && sinceBirth > 32u && msmeState.inconsistency < 0.3 && ((index + frame) & 3u) != 0u) {
+    if (sinceBirth > 32u && msmeState.inconsistency < 0.3 && ((index + frame) & 3u) != 0u) {
         moments[index + writeOffset] = mPrev;
         return;
     }
@@ -525,7 +516,7 @@ void main(uint3 id : SV_DispatchThreadID) {
         float maxDepth = sRad * 2.0;
         float dHit = clamp(hitD.dist, 0.0, maxDepth);
         float dLearn = hitD.didHit ? dHit : maxDepth;
-        update_surfel_depth2(index, uvDepth, dLearn, maxDepth, depthNeedsExpand && !hitD.didHit);
+        update_surfel_depth2(index, uvDepth, dLearn, maxDepth);
     }
 
     for (uint i = 0u; i < sampleCount; i = i + 1u) {
@@ -552,7 +543,7 @@ void main(uint3 id : SV_DispatchThreadID) {
             float maxDepth = sRad * 2.0;
             float dHit = clamp(hit.dist, 0.0, maxDepth);
             float dLearn = hit.didHit ? dHit : maxDepth;
-            update_surfel_depth2(index, uv, dLearn, maxDepth, depthNeedsExpand && !hit.didHit);
+            update_surfel_depth2(index, uv, dLearn, maxDepth);
 
             if (hit.didHit) {
                 float3 hitPoint = ray.origin + ray.direction * hit.dist;
