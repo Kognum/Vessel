@@ -69,7 +69,7 @@ public class ComponentPool<T> : IComponentPool
     where T : struct
 {
     internal T[] Dense = new T[32];
-    internal Entity[] DenseToEntity = new Entity[32];
+    public Entity[] DenseToEntity = new Entity[32];
     public int Count { get; private set; } = 0;
 
     public Entity[] DenseEntities => DenseToEntity;

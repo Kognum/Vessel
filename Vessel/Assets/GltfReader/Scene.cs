@@ -101,7 +101,11 @@ public static partial class GltfReader
         {
             var meshComponent = ReadMeshComponent(ctx, meshProp.GetInt32());
             if (meshComponent.HasValue)
-                world.AddComponent(entity, meshComponent.Value);
+            {
+                var mesh = meshComponent.Value;
+                world.AddComponent(entity, mesh);
+                TryAddStaticBody(world, entity, nodeName, in mesh);
+            }
         }
 
         if (hasLight)

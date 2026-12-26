@@ -52,6 +52,7 @@ public class GltfReaderPresets
 public static partial class GltfReader
 {
     private const string PrefabPrefix = "PREFAB:";
+    private const string NoclipPrefix = "NOCLIP";
 
     public static GltfReaderPresets Presets { get; } = new();
 
@@ -77,6 +78,17 @@ public static partial class GltfReader
             else
                 Log.Warning($"GltfReader: Environment '{envKey}' was not found.");
         }
+    }
+
+    private static void TryAddStaticBody(World world, Entity entity, string nodeName, in MeshComponent meshComponent)
+    {
+        if (nodeName.StartsWith(NoclipPrefix, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        if (meshComponent.Mesh.Indices.Length < 3)
+            return;
+
+        world.AddComponent(entity, new StaticBodyComponent());
     }
 
     private static string StripBlenderSuffix(string name)

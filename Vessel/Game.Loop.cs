@@ -96,7 +96,7 @@ public static partial class Game
         {
             PhysicsUpdateWorldScripts(physicsDeltaTime);
             CurrentWorld.RunSystems(CallbackType.PhysicsUpdate);
-            PhysicsServer.Step(physicsDeltaTime);
+            if (!CurrentWorld.IsPaused) PhysicsServer.Step(physicsDeltaTime);
 
             _physicsDeltaTimeAccumulator -= physicsDeltaTime;
             steps++;
