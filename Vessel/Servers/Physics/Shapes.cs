@@ -44,11 +44,37 @@ public struct SphereShape : IPhysicsShape, IEquatable<SphereShape>
     public override int GetHashCode() => HashCode.Combine(Center, Radius);
 }
 
+public enum CapsuleOrigin
+{
+    Center,
+    Bottom
+}
+
 public struct CapsuleShape : IPhysicsShape, IEquatable<CapsuleShape>
 {
     public Vector3 Center1 = new(0f, -0.5f, 0f);
     public Vector3 Center2 = new(0f, 0.5f, 0f);
     public float Radius = 0.5f;
+    public CapsuleOrigin Origin = CapsuleOrigin.Center;
+
+    public float Height
+    {
+        get => Vector3.Distance(Center1, Center2) + Radius * 2f;
+        set
+        {
+            if (Origin == CapsuleOrigin.Bottom)
+            {
+                Center1 = new Vector3(0f, Radius, 0f);
+                Center2 = new Vector3(0f, MathF.Max(Radius, value - Radius), 0f);
+            }
+            else
+            {
+                float halfSegment = MathF.Max(0f, value * 0.5f - Radius);
+                Center1 = new Vector3(0f, -halfSegment, 0f);
+                Center2 = new Vector3(0f, halfSegment, 0f);
+            }
+        }
+    }
 
     public CapsuleShape() { }
     public CapsuleShape(Vector3 center1, Vector3 center2, float radius)
@@ -57,23 +83,27 @@ public struct CapsuleShape : IPhysicsShape, IEquatable<CapsuleShape>
         Center2 = center2;
         Radius = radius;
     }
-    public CapsuleShape(float radius, float height)
+    public CapsuleShape(float radius, float height, CapsuleOrigin origin = CapsuleOrigin.Center)
     {
-        float halfSegment = MathF.Max(0f, height * 0.5f - radius);
-        Center1 = new Vector3(0f, -halfSegment, 0f);
-        Center2 = new Vector3(0f, halfSegment, 0f);
         Radius = radius;
+        Origin = origin;
+        Height = height;
     }
 
-    unsafe b3ShapeId IPhysicsShape.CreateShape(b3BodyId bodyId, b3ShapeDef* shapeDef, Vector3 scale)
+    internal b3Capsule ToBox3DCapsule(Vector3 scale)
     {
         float radialScale = MathF.Max(MathF.Abs(scale.X), MathF.Abs(scale.Z));
-        var capsule = new b3Capsule
+        return new b3Capsule
         {
             center1 = new b3Vec3 { x = Center1.X * scale.X, y = Center1.Y * scale.Y, z = Center1.Z * scale.Z },
             center2 = new b3Vec3 { x = Center2.X * scale.X, y = Center2.Y * scale.Y, z = Center2.Z * scale.Z },
             radius = Radius * radialScale,
         };
+    }
+
+    unsafe b3ShapeId IPhysicsShape.CreateShape(b3BodyId bodyId, b3ShapeDef* shapeDef, Vector3 scale)
+    {
+        b3Capsule capsule = ToBox3DCapsule(scale);
         return b3CreateCapsuleShape(bodyId, shapeDef, &capsule);
     }
 
@@ -100,8 +130,9 @@ public struct BoxShape : IPhysicsShape, IEquatable<BoxShape>
             => Center - HalfExtents;
         set
         {
-            Center = (value + Maximum) * 0.5f;
-            HalfExtents = (Maximum - value) * 0.5f;
+            Vector3 max = Maximum;
+            Center = (value + max) * 0.5f;
+            HalfExtents = (max - value) * 0.5f;
         }
     }
 
@@ -111,8 +142,9 @@ public struct BoxShape : IPhysicsShape, IEquatable<BoxShape>
             => Center + HalfExtents;
         set
         {
-            Center = (Minimum + value) * 0.5f;
-            HalfExtents = (value - Minimum) * 0.5f;
+            Vector3 min = Minimum;
+            Center = (min + value) * 0.5f;
+            HalfExtents = (value - min) * 0.5f;
         }
     }
     public float Width => HalfExtents.X * 2f;

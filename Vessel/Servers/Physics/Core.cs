@@ -1,6 +1,7 @@
 using Box3D;
 using Vessel.Components;
 using Vessel.Helper;
+using Vessel.Servers.Physics;
 using static Box3D.Box3D;
 
 namespace Vessel.Servers;
@@ -10,7 +11,6 @@ public static unsafe partial class PhysicsServer
     public static float Gravity = -9.8f;
 
     internal static b3WorldId WorldId = new();
-    private static readonly Dictionary<Entity, IntPtr> _staticMeshPtrs = new();
 
     internal static void Initialize()
     {
@@ -27,22 +27,18 @@ public static unsafe partial class PhysicsServer
             WorldId = default;
         }
 
-        foreach (IntPtr ptr in _staticMeshPtrs.Values)
-            if (ptr != IntPtr.Zero) b3DestroyMesh((b3MeshData*)ptr);
-        _staticMeshPtrs.Clear();
-
         var staticPool = Game.CurrentWorld.GetPool<StaticBodyComponent>();
         for (int i = 0; i < staticPool.Count; i++)
-            ResetBodyResources(ref staticPool.Dense[i]);
-        var kinematicPool = Game.CurrentWorld.GetPool<KinematicBodyComponent>();
-        for (int i = 0; i < kinematicPool.Count; i++)
-            ResetBodyResources(ref kinematicPool.Dense[i]);
-        var dynamicPool = Game.CurrentWorld.GetPool<DynamicBodyComponent>();
-        for (int i = 0; i < dynamicPool.Count; i++)
-            ResetBodyResources(ref dynamicPool.Dense[i]);
-        var areaPool = Game.CurrentWorld.GetPool<TriggeringAreaComponent>();
-        for (int i = 0; i < areaPool.Count; i++)
-            ResetBodyResources(ref areaPool.Dense[i]);
+        {
+            ref var body = ref staticPool.Dense[i];
+            if (body.MeshDataPtr != 0)
+                b3DestroyMesh((b3MeshData*)body.MeshDataPtr);
+        }
+
+        ResetPool<StaticBodyComponent>();
+        ResetPool<KinematicBodyComponent>();
+        ResetPool<DynamicBodyComponent>();
+        ResetPool<TriggeringAreaComponent>();
     }
 
     internal static void Step(double deltaTime)
@@ -50,7 +46,7 @@ public static unsafe partial class PhysicsServer
         if (!b3World_IsValid(WorldId)) return;
 
         SyncStaticBodies();
-        SyncKinematicBodies();
+        SyncKinematicBodies((float)deltaTime);
         SyncDynamicBodies();
         SyncTriggeringAreas();
 
@@ -70,11 +66,14 @@ public static unsafe partial class PhysicsServer
             if (!Game.CurrentWorld.IsAlive(entity))
                 continue;
 
-            if (Game.CurrentWorld.HasComponent<TransformComponent>(entity))
+            if (Game.CurrentWorld.HasComponent<TransformComponent>(entity) &&
+                !Game.CurrentWorld.HasComponent<KinematicBodyComponent>(entity))
             {
-                ref var transform = ref Game.CurrentWorld.GetComponent<TransformComponent>(entity);
-                transform.Position = move.transform.p.ToNumericsVector3();
-                transform.RotationRadians = move.transform.q.ToNumericsQuaternion().ToEulerRadians();
+                TransformComponent.SetWorldTransform(
+                    Game.CurrentWorld,
+                    entity,
+                    move.transform.p.ToNumericsVector3(),
+                    move.transform.q.ToNumericsQuaternion());
             }
 
             if (Game.CurrentWorld.HasComponent<DynamicBodyComponent>(entity))

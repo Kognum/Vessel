@@ -5,7 +5,12 @@ using Vessel.Servers.Physics;
 
 namespace Vessel.Components;
 
-public interface IPhysicsComponent;
+public interface IPhysicsComponent
+{
+    b3BodyId BodyId { get; }
+    b3ShapeId ShapeId { get; }
+    internal void ResetResources();
+}
 
 public struct StaticBodyComponent : IPhysicsComponent
 {
@@ -13,13 +18,19 @@ public struct StaticBodyComponent : IPhysicsComponent
     
     public b3BodyId BodyId { get; internal set; } = new ();
     public b3ShapeId ShapeId { get; internal set; } = new ();
-    internal b3Mesh Mesh = new ();
-    internal b3MeshData MeshData = new ();
+    internal nint MeshDataPtr = 0;
 
     public CpuMesh? CollisionMesh = null;
     public b3ShapeDef Surface = new ();
 
     public StaticBodyComponent() { }
+
+    void IPhysicsComponent.ResetResources()
+    {
+        BodyId = new();
+        ShapeId = new();
+        MeshDataPtr = 0;
+    }
 }
 
 public struct KinematicBodyComponent : IPhysicsComponent
@@ -33,23 +44,32 @@ public struct KinematicBodyComponent : IPhysicsComponent
     
     public Vector3 FloorNormal, WallNormal = Vector3.Zero;
     public float MaxFloorAngle = 0.7853982f; // ~45°
+    public float FloorSnapLength = 0.25f;
 
     public bool OnFloor { get; internal set; }  = false;
     public bool OnWall { get; internal set; }  = false;
     public bool OnCeiling { get; internal set; }  = false;
 
-    public IPhysicsShape? Shape = null;
+    public CapsuleShape Shape = new ();
+    internal CapsuleShape ActiveShape = default;
     public b3ShapeDef Surface = new ();
     
     public KinematicBodyComponent() { }
+
+    void IPhysicsComponent.ResetResources()
+    {
+        BodyId = new();
+        ShapeId = new();
+        ActiveShape = default;
+    }
 }
 
 public struct DynamicBodyComponent : IPhysicsComponent
 {
     public bool Active = true;
     
-    public b3BodyId BodyId = new ();
-    public b3ShapeId ShapeId = new ();
+    public b3BodyId BodyId { get; internal set; } = new ();
+    public b3ShapeId ShapeId { get; internal set; } = new ();
 
     public float Mass = 1f;
     public float GravityScale = 1f;
@@ -61,6 +81,12 @@ public struct DynamicBodyComponent : IPhysicsComponent
     public b3ShapeDef Surface = new ();
   
     public DynamicBodyComponent() { }
+
+    void IPhysicsComponent.ResetResources()
+    {
+        BodyId = new();
+        ShapeId = new();
+    }
 }
 
 public struct TriggeringAreaComponent : IPhysicsComponent
@@ -79,6 +105,12 @@ public struct TriggeringAreaComponent : IPhysicsComponent
     public Action<DynamicBodyComponent>? OnDynamicBodyExited;
     
     public TriggeringAreaComponent() { }
+
+    void IPhysicsComponent.ResetResources()
+    {
+        BodyId = new();
+        ShapeId = new();
+    }
 }
 
 // TODO raycasts

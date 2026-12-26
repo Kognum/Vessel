@@ -29,6 +29,10 @@ using Vessel.Helper;
 using Vessel.Servers.Graphics;
 var entryPointDir = AppContext.GetData("EntryPointFileDirectoryPath")! as string ?? "";
 
+const float mouseSensitivity = 0.15f;
+const float moveSpeed = 5f;
+const float sprintMultiplier = 3f;
+
 // Load Map
 string sponza = Path.Combine(entryPointDir, "Resources", "sponza.glb");
 var world = GltfReader.Load(sponza);
@@ -67,33 +71,28 @@ world.AddEntity(
                 if (Input.IsKeyJustPressed(SDL.Keycode.Escape))
                     Game.Quit();
 
+                if (Input.MouseCaptured) 
+                    return;
+                
                 ref var transform = ref world.GetComponent<TransformComponent>(of: self);
 
-                const float mouseSensitivity = 0.15f;
-                if (Input.MouseCaptured)
-                {
-                    transform.RotationDegrees.Y -= Input.MouseDelta.X * mouseSensitivity;
-                    transform.RotationDegrees.X = Math.Clamp(transform.RotationDegrees.X + Input.MouseDelta.Y * mouseSensitivity, -80f, 80f);
-                }
+                transform.RotationDegrees.Y -= Input.MouseDelta.X * mouseSensitivity;
+                transform.RotationDegrees.X = Math.Clamp(transform.RotationDegrees.X + Input.MouseDelta.Y * mouseSensitivity, -80f, 80f);
 
-                var move = Input.GetVector("strafe_left", "strafe_right", "backward", "forward");
+                Vector2 move = Input.GetVector("strafe_left", "strafe_right", "backward", "forward");
                 float vertical = Input.GetAxis("down", "up");
                 
-                const float moveSpeed = 5f;
-                const float sprintMultiplier = 3f;
                 float speed = moveSpeed 
                     * (Input.IsActionPressed("sprint") 
                         ? sprintMultiplier 
                         : 1f);
 
-                var _rotation = Quaternion.CreateFromYawPitchRoll(transform.RotationRadians.Y, transform.RotationRadians.X, 0f);
-                var _forward = Vector3.Transform(Vector3.UnitZ, _rotation);
-                var _right = Vector3.Normalize(Vector3.Cross(_forward, Vector3.UnitY));
                 transform.Position += (
-                    _right * move.X + 
-                    _forward * move.Y + 
+                    transform.Right * move.X + 
+                    transform.Forward * move.Y + 
                     Vector3.UnitY * vertical
-                    ) * speed * (float)dt;
+                    ) 
+                    * speed * (float)dt;
             }
         }
     ]);

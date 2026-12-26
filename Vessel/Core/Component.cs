@@ -40,6 +40,8 @@ public partial class World
         GetPool<T>().AddComponent(in component, to);
     public ref T GetComponent<T>(Entity of) where T : struct =>
         ref GetPool<T>().GetComponent(of);
+    public ref T GetComponent<T>(String of) where T : struct =>
+        ref GetPool<T>().GetComponent(FindEntity(of));
     public bool HasComponent<T>(Entity of) where T : struct =>
         GetPool<T>().HasComponent(of);
     public void RemoveComponent<T>(Entity of) where T : struct =>

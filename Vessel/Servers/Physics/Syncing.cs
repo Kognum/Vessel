@@ -1,3 +1,4 @@
+using System.Numerics;
 using Box3D;
 using Vessel.Components;
 using Vessel.Helper;
@@ -37,7 +38,7 @@ public static unsafe partial class PhysicsServer
 
             return error == 0 && meshData != null;
         }
-        
+
         var pool = Game.CurrentWorld.GetPool<StaticBodyComponent>();
         for (int i = 0; i < pool.Count; i++)
         {
@@ -56,14 +57,13 @@ public static unsafe partial class PhysicsServer
                 if (!TryCreateMeshData(sourceMesh, out b3MeshData* meshData))
                     continue;
 
-                TransformComponent transform = GetTransformOrDefault(entity);
-                b3BodyDef bodyDef = CreateBodyDef(entity, b3BodyType.b3_staticBody, transform, body.Active);
+                TransformComponent.GetWorldTransform(Game.CurrentWorld, entity, out Vector3 worldPos, out Quaternion worldRot, out Vector3 worldScale);
+                b3BodyDef bodyDef = CreateBodyDef(entity, b3BodyType.b3_staticBody, worldPos, worldRot, body.Active);
                 body.BodyId = b3CreateBody(WorldId, &bodyDef);
-                body.MeshData = *meshData;
-                _staticMeshPtrs[entity] = (IntPtr)meshData;
+                body.MeshDataPtr = (nint)meshData;
 
                 b3ShapeDef shapeDef = PrepareShapeDef(body.Surface, entity, isSensor: false);
-                body.ShapeId = b3CreateMeshShape(body.BodyId, &shapeDef, meshData, transform.Scale.ToBox3DVector3());
+                body.ShapeId = b3CreateMeshShape(body.BodyId, &shapeDef, meshData, worldScale.ToBox3DVector3());
             }
             else
             {
@@ -72,7 +72,7 @@ public static unsafe partial class PhysicsServer
         }
     }
 
-    private static void SyncKinematicBodies()
+    private static void SyncKinematicBodies(float dt)
     {
         var pool = Game.CurrentWorld.GetPool<KinematicBodyComponent>();
         for (int i = 0; i < pool.Count; i++)
@@ -82,22 +82,35 @@ public static unsafe partial class PhysicsServer
 
             if (!b3Body_IsValid(body.BodyId))
             {
-                if (body.Shape is null)
-                    continue;
-
-                TransformComponent transform = GetTransformOrDefault(entity);
-                b3BodyDef bodyDef = CreateBodyDef(entity, b3BodyType.b3_kinematicBody, transform, body.Active);
-                bodyDef.linearVelocity = body.Velocity.ToBox3DVector3();
+                TransformComponent.GetWorldTransform(Game.CurrentWorld, entity, out Vector3 worldPos, out Quaternion worldRot, out Vector3 worldScale);
+                b3BodyDef bodyDef = CreateBodyDef(entity, b3BodyType.b3_kinematicBody, worldPos, worldRot, body.Active);
                 body.BodyId = b3CreateBody(WorldId, &bodyDef);
 
                 b3ShapeDef shapeDef = PrepareShapeDef(body.Surface, entity, isSensor: false);
-                body.ShapeId = body.Shape.CreateShape(body.BodyId, &shapeDef, transform.Scale);
+                b3Capsule cap = body.Shape.ToBox3DCapsule(worldScale);
+                body.ShapeId = b3CreateCapsuleShape(body.BodyId, &shapeDef, &cap);
+                body.ActiveShape = body.Shape;
             }
             else
             {
                 SyncEnabledState(body.BodyId, body.Active);
-                if (body.Active)
-                    b3Body_SetLinearVelocity(body.BodyId, body.Velocity.ToBox3DVector3());
+                if (!body.Active)
+                    continue;
+
+                TransformComponent.GetWorldTransform(Game.CurrentWorld, entity, out Vector3 worldPos, out Quaternion worldRot, out Vector3 worldScale);
+
+                if (body.ActiveShape != body.Shape)
+                {
+                    if (b3Shape_IsValid(body.ShapeId))
+                        b3DestroyShape(body.ShapeId, false);
+
+                    b3ShapeDef shapeDef = PrepareShapeDef(body.Surface, entity, isSensor: false);
+                    b3Capsule cap = body.Shape.ToBox3DCapsule(worldScale);
+                    body.ShapeId = b3CreateCapsuleShape(body.BodyId, &shapeDef, &cap);
+                    body.ActiveShape = body.Shape;
+                }
+
+                StepCapsuleMover(entity, ref body, body.Shape, worldPos, worldRot, worldScale, dt);
             }
         }
     }
@@ -115,8 +128,8 @@ public static unsafe partial class PhysicsServer
                 if (body.Shape is null)
                     continue;
 
-                TransformComponent transform = GetTransformOrDefault(entity);
-                b3BodyDef bodyDef = CreateBodyDef(entity, b3BodyType.b3_dynamicBody, transform, body.Active);
+                TransformComponent.GetWorldTransform(Game.CurrentWorld, entity, out Vector3 worldPos, out Quaternion worldRot, out Vector3 worldScale);
+                b3BodyDef bodyDef = CreateBodyDef(entity, b3BodyType.b3_dynamicBody, worldPos, worldRot, body.Active);
                 bodyDef.linearVelocity = body.LinearVelocity.ToBox3DVector3();
                 bodyDef.angularVelocity = body.AngularVelocity.ToBox3DVector3();
                 bodyDef.linearDamping = body.LinearDamping;
@@ -126,7 +139,7 @@ public static unsafe partial class PhysicsServer
                 body.BodyId = b3CreateBody(WorldId, &bodyDef);
 
                 b3ShapeDef shapeDef = PrepareShapeDef(body.Surface, entity, isSensor: false);
-                body.ShapeId = body.Shape.CreateShape(body.BodyId, &shapeDef, transform.Scale);
+                body.ShapeId = body.Shape.CreateShape(body.BodyId, &shapeDef, worldScale);
 
                 if (body.Mass > 0f)
                 {
@@ -166,13 +179,13 @@ public static unsafe partial class PhysicsServer
                 if (area.Shape is null)
                     continue;
 
-                TransformComponent transform = GetTransformOrDefault(entity);
-                b3BodyDef bodyDef = CreateBodyDef(entity, b3BodyType.b3_staticBody, transform, area.Active);
+                TransformComponent.GetWorldTransform(Game.CurrentWorld, entity, out Vector3 worldPos, out Quaternion worldRot, out Vector3 worldScale);
+                b3BodyDef bodyDef = CreateBodyDef(entity, b3BodyType.b3_staticBody, worldPos, worldRot, area.Active);
                 area.BodyId = b3CreateBody(WorldId, &bodyDef);
 
                 b3ShapeDef shapeDef = PrepareShapeDef(area.Surface, entity, isSensor: true);
                 IPhysicsShape shape = area.Shape.Value;
-                area.ShapeId = shape.CreateShape(area.BodyId, &shapeDef, transform.Scale);
+                area.ShapeId = shape.CreateShape(area.BodyId, &shapeDef, worldScale);
             }
             else
             {
@@ -182,17 +195,12 @@ public static unsafe partial class PhysicsServer
     }
 
     #region Helpers
-    private static TransformComponent GetTransformOrDefault(Entity entity) =>
-        Game.CurrentWorld.HasComponent<TransformComponent>(entity)
-            ? Game.CurrentWorld.GetComponent<TransformComponent>(entity)
-            : new TransformComponent();
-    
-    private static b3BodyDef CreateBodyDef(Entity entity, b3BodyType type, in TransformComponent transform, bool active)
+    private static b3BodyDef CreateBodyDef(Entity entity, b3BodyType type, Vector3 position, Quaternion rotation, bool active)
     {
         b3BodyDef def = b3DefaultBodyDef();
         def.type = type;
-        def.position = transform.Position.ToBox3DVector3();
-        def.rotation = transform.RotationRadians.EulerToQuaternion().ToBox3DQuaternion();
+        def.position = position.ToBox3DVector3();
+        def.rotation = rotation.ToBox3DQuaternion();
         def.isEnabled = active;
         def.userData = (void*)(nuint)entity;
         return def;
@@ -209,7 +217,7 @@ public static unsafe partial class PhysicsServer
         }
         return def;
     }
-    
+
     private static void SyncEnabledState(b3BodyId bodyId, bool active)
     {
         bool isEnabled = b3Body_IsEnabled(bodyId);
