@@ -53,7 +53,7 @@ float3 agxToneMapping(float3 color) {
     return saturate(color);
 }
 
-float3 applyTonemapping(float3 colorIn) {
+float3 applyTonemapping(float3 colorIn) { // FUCK HDR
     float3 color = max(colorIn * exposure, float3(0.0, 0.0, 0.0));
     switch (tonemappingMode) {
         case TONEMAP_LINEAR:

@@ -91,6 +91,8 @@ internal struct Frame
 
 public static partial class GraphicsServer
 {
+    public static float RenderScale = 1f;
+
     internal const int MaxLights = 64;
 
     private static bool _encodeSrgb;
@@ -127,11 +129,13 @@ public static partial class GraphicsServer
             vertexUniforms: 0u, fragmentSamplers: 8u, fragmentUniforms: 1u);
         _presentPipeline = CreateShaderPipeline(
             "composite.vert", "present.frag",
-            [swapchainFormat],
+            [SDL.GPUTextureFormat.R8G8B8A8Unorm],
             false, mesh: false,
             vertexUniforms: 0u, fragmentSamplers: 1u, fragmentUniforms: 1u);
 
         InitializeShadows();
+        InitializeAntiAliasing(swapchainFormat);
+        InitializeUpscaling(swapchainFormat);
 
         _white = new GpuTexture(Context, 1, 1, SDL.GPUTextureFormat.R8G8B8A8Unorm, SDL.GPUTextureUsageFlags.Sampler);
         _white.UploadLayer<byte>([255, 255, 255, 255], 4);
@@ -173,6 +177,8 @@ public static partial class GraphicsServer
         _flatNormal = null!;
 
         ShutdownShadows();
+        CleanupAntiAliasing();
+        CleanupUpscaling();
 
         if (_gbufferPipeline != IntPtr.Zero)
         {
@@ -256,7 +262,7 @@ public static partial class GraphicsServer
         _normal = new(Context, width, height, SDL.GPUTextureFormat.R16G16B16A16Float, SDL.GPUTextureUsageFlags.ColorTarget | SDL.GPUTextureUsageFlags.Sampler);
         _albedo = new(Context, width, height, SDL.GPUTextureFormat.R8G8B8A8Unorm, SDL.GPUTextureUsageFlags.ColorTarget | SDL.GPUTextureUsageFlags.Sampler);
         _emissive = new(Context, width, height, SDL.GPUTextureFormat.R16G16B16A16Float, SDL.GPUTextureUsageFlags.ColorTarget | SDL.GPUTextureUsageFlags.Sampler);
-        _sceneHdr = new(Context, width, height, SDL.GPUTextureFormat.R16G16B16A16Float, SDL.GPUTextureUsageFlags.ColorTarget | SDL.GPUTextureUsageFlags.Sampler);
+        _sceneHdr = new(Context, width, height, SDL.GPUTextureFormat.R16G16B16A16Float, SDL.GPUTextureUsageFlags.ColorTarget | SDL.GPUTextureUsageFlags.Sampler, filter: SDL.GPUFilter.Linear);
     }
 
     public static void Draw()
@@ -277,7 +283,12 @@ public static partial class GraphicsServer
         }
 
         UpdateWorldMatrices();
-        ResizeRenderTargets((int)width, (int)height);
+        float renderScale = Math.Clamp(RenderScale, 0.1f, 2f);
+        int renderWidth = Math.Max(1, (int)MathF.Round(width * renderScale));
+        int renderHeight = Math.Max(1, (int)MathF.Round(height * renderScale));
+        ResizeRenderTargets(renderWidth, renderHeight);
+        ResizeAntiAliasingTargets(Math.Min(renderWidth, (int)width), Math.Min(renderHeight, (int)height));
+        ResizeUpscalingTargets((int)width, (int)height);
 
         ref var camera = ref GetCurrentCamera(out Entity cameraEntity);
         camera.Aspect = (float)width / height;
@@ -306,10 +317,13 @@ public static partial class GraphicsServer
 
         ExecuteDirectionalShadows(in frame);
         ExecuteSpotShadows(in frame);
+        
         DrawGBuffer(in frame);
         DrawLighting(ref frame);
-        // Post-process passes read/write _sceneHdr before DrawPresent.
         DrawPresent(in frame);
+        DrawAntiAliasing(in frame);
+        DrawUpscale(in frame);
+        
 #if DEBUG
         Inspector.Render(frame.Command, frame.Swapchain, frame.Width, frame.Height);
 #endif
@@ -454,7 +468,7 @@ public static partial class GraphicsServer
 
     private static unsafe void DrawPresent(in Frame frame)
     {
-        var output = ColorTarget(frame.Swapchain);
+        var output = ColorTarget(_sceneLdr!.Handle);
         var pass = Assert.SdlPointer(SDL.BeginGPURenderPass(frame.Command, (IntPtr)(&output), 1, IntPtr.Zero));
         SDL.BindGPUGraphicsPipeline(pass, _presentPipeline);
 
@@ -463,7 +477,7 @@ public static partial class GraphicsServer
         {
             Exposure = MathF.Max(0f, env.TonemappingExposure),
             TonemappingMode = (uint)env.Tonemapping,
-            EncodeSrgb = _encodeSrgb ? 1u : 0u
+            EncodeSrgb = (_encodeSrgb && RenderScale > 1f) ? 1u : 0u // SMAA doesn't like HDR, so were skipping when it is active
         };
         PushFragment(frame.Command, uniforms);
 

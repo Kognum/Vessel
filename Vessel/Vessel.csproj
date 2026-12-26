@@ -35,5 +35,9 @@
     <Target Name="CleanShaders" AfterTargets="Clean">
         <RemoveDir Directories="$(MSBuildProjectDirectory)/Shaders/Compiled" />
     </Target>
+
+    <ItemGroup> <!-- For SMAA Precomputed Textures -->
+        <EmbeddedResource Include="Servers/Graphics/Resources/*.bin" LogicalName="Vessel.Resources.%(Filename)%(Extension)" />
+    </ItemGroup>
     
 </Project>

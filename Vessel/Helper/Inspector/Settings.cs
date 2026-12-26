@@ -27,6 +27,7 @@ public static unsafe partial class Inspector
             ImGui.Separator();
             
             DrawEngineSettings();
+            DrawGraphicsSettings();
             DrawWorldSettings();
             DrawEnvironmentSettings();
         }
@@ -43,6 +44,21 @@ public static unsafe partial class Inspector
 
         if (ImGui.DragInt("Physics FPS", ref Game.TargetPhysicsFps, 1f, 1, 240))
             Game.TargetPhysicsFps = Math.Max(1, Game.TargetPhysicsFps);
+    }
+
+    private static void DrawGraphicsSettings()
+    {
+        if (!ImGui.CollapsingHeader("Graphics", ImGuiTreeNodeFlags.DefaultOpen))
+            return;
+
+        if (ImGui.SliderFloat("Render Scale", ref GraphicsServer.RenderScale, 0.1f, 2f, "%.2f"))
+            GraphicsServer.RenderScale = Math.Clamp(GraphicsServer.RenderScale, 0.1f, 2f);
+
+        if (ImGui.SliderFloat("FSR Sharpness", ref GraphicsServer.FsrSharpness, 0f, 1f, "%.2f"))
+            GraphicsServer.FsrSharpness = Math.Clamp(GraphicsServer.FsrSharpness, 0f, 1f);
+
+        if (ImGui.DragFloat("SMAA Threshold", ref GraphicsServer.SmaaThreshold, 0.005f, 0.001f, 1f))
+            GraphicsServer.SmaaThreshold = Math.Clamp(GraphicsServer.SmaaThreshold, 0.001f, 1f);
     }
 
     private static void DrawWorldSettings()

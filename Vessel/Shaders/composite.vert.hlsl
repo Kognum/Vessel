@@ -3,7 +3,7 @@ struct VertexOutput {
     float2 uv : TEXCOORD0;
 };
 
-// Draw three vertices, starting at vertex 0, without a vertex buffer.
+// simple 3 vertex draw without a vbo
 VertexOutput main(uint vid : SV_VertexID) {
     VertexOutput output;
     float x = float((vid << 1u) & 2u);

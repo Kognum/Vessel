@@ -46,8 +46,8 @@ float2 octEncode(float3 n) {
     return n.xy * 0.5 + 0.5;
 }
 
-// Note: Using a ddx/ddy cotangent frame avoids storing vertex tangents,
-// but minor seams/noise are possible on steep UV gradients, tiny triangles, or mirrored UVs.
+// Using a ddx/ddy cotangent frame avoids storing vertex tangents, but minor
+// seams/noise are possible on steep UV gradients, tiny triangles, or mirrored UVs.
 float3 perturbNormal(float3 worldPos, float3 n, float2 uv, float3 mapN) {
     float3 dp1 = ddx(worldPos);
     float3 dp2 = ddy(worldPos);
