@@ -3,7 +3,6 @@ struct VertexOutput {
     float2 uv : TEXCOORD0;
 };
 
-// simple 3 vertex draw without a vbo
 VertexOutput main(uint vid : SV_VertexID) {
     VertexOutput output;
     float x = float((vid << 1u) & 2u);

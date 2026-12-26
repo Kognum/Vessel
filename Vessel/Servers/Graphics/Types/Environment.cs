@@ -28,8 +28,10 @@ public struct Environment
 
     public Tonemapping Tonemapping = Tonemapping.Reinhard;
     public float TonemappingExposure = 1.0f;
+
+    public CpuTexture? ColorGradingLut = null;
     
-    // TODO fog, dof, bloom, gi, cc, aa, sss
+    // TODO fog, dof, bloom, gi, sss
     
     public Environment() { }
 }

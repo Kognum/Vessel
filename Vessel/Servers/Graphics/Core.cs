@@ -111,6 +111,10 @@ public static partial class GraphicsServer
         _gpuEnvironmentPrefiltered?.Dispose();
         _gpuEnvironmentPrefiltered = null;
         _cachedEnvironmentTexture = null;
+
+        _gpuLutTexture?.Dispose();
+        _gpuLutTexture = null;
+        _cachedLutTexture = null;
     }
 
     private static readonly Dictionary<Entity, Matrix4x4> _worldMatrixCache = new();

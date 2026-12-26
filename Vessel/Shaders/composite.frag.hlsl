@@ -263,7 +263,7 @@ float3 shadePixel(float2 uv) {
         float3 direction = normalize(mul(camWorld, float4(viewDirection, 0.0)).xyz);
         float2 envUV = float2(atan2(direction.z, direction.x) / (2.0 * PI) + 0.5,
                              acos(clamp(direction.y, -1.0, 1.0)) / PI);
-        return environmentMap.SampleLevel(environmentSampler, envUV, 0.0).rgb * skyboxExposure;
+        return environmentMap.SampleLevel(environmentSampler, envUV, 0.0).rgb;
     }
 
     float3 viewPos = reconstruct_view_pos(uv, depth);

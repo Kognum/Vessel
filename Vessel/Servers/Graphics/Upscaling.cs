@@ -34,12 +34,12 @@ public static partial class GraphicsServer
     private static void InitializeUpscaling(SDL.GPUTextureFormat swapchainFormat)
     {
         _fsrEasuPipeline = CreateShaderPipeline(
-            "composite.vert", "fsr1_easu.frag",
+            "fullscreen.vert", "fsr1_easu.frag",
             [SDL.GPUTextureFormat.R8G8B8A8Unorm],
             false, mesh: false,
             vertexUniforms: 0u, fragmentSamplers: 1u, fragmentUniforms: 1u);
         _fsrRcasPipeline = CreateShaderPipeline(
-            "composite.vert", "fsr1_rcas.frag",
+            "fullscreen.vert", "fsr1_rcas.frag",
             [swapchainFormat],
             false, mesh: false,
             vertexUniforms: 0u, fragmentSamplers: 1u, fragmentUniforms: 1u);

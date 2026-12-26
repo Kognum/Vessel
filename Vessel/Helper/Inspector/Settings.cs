@@ -2,6 +2,8 @@
 
 using System.Numerics;
 using ImGuiNET;
+using SDL3;
+using Vessel.Assets;
 using Vessel.Servers;
 using Vessel.Servers.Graphics;
 
@@ -51,14 +53,13 @@ public static unsafe partial class Inspector
         if (!ImGui.CollapsingHeader("Graphics", ImGuiTreeNodeFlags.DefaultOpen))
             return;
 
-        if (ImGui.SliderFloat("Render Scale", ref GraphicsServer.RenderScale, 0.1f, 2f, "%.2f"))
-            GraphicsServer.RenderScale = Math.Clamp(GraphicsServer.RenderScale, 0.1f, 2f);
+        ImGui.SliderFloat("Render Scale", ref GraphicsServer.RenderScale, 0.1f, 2f, "%.2f");
+        ImGui.SliderFloat("FSR Sharpness", ref GraphicsServer.FsrSharpness, 0f, 1f, "%.2f");
+        ImGui.DragFloat("SMAA Threshold", ref GraphicsServer.SmaaThreshold, 0.005f, 0.001f, 1f);
 
-        if (ImGui.SliderFloat("FSR Sharpness", ref GraphicsServer.FsrSharpness, 0f, 1f, "%.2f"))
-            GraphicsServer.FsrSharpness = Math.Clamp(GraphicsServer.FsrSharpness, 0f, 1f);
-
-        if (ImGui.DragFloat("SMAA Threshold", ref GraphicsServer.SmaaThreshold, 0.005f, 0.001f, 1f))
-            GraphicsServer.SmaaThreshold = Math.Clamp(GraphicsServer.SmaaThreshold, 0.001f, 1f);
+        ImGui.Separator();
+        
+        ImGui.SliderFloat("Gamma", ref GraphicsServer.Gamma, 0f, 2f, "%.2f");
     }
 
     private static void DrawWorldSettings()
@@ -82,9 +83,26 @@ public static unsafe partial class Inspector
             return;
 
         ref var env = ref Game.CurrentWorld.Environment;
+        
+        ImGui.TextDisabled($"Background Texture: {env.BackgroundTexture?.Name ?? "(None)"}");
+        if (ImGui.Button("Open Background Texture"))
+        {
+            var callback = new SDL.DialogFileCallback((IntPtr userdata, IntPtr filelistPtr, int filter) =>
+            {
+                Assert.SdlCondition(filelistPtr != IntPtr.Zero);
+            
+                var list = SDL.PointerToStringArray(filelistPtr) ?? [];
+                if (list.Length == 0) return; 
 
+                var file = list[0];
+                Game.CurrentWorld.Environment.BackgroundTexture = ExrReader.Load(file);
+            });
+        
+            var fileFilters = new SDL.DialogFileFilter[] { new("EXR File", "exr") };
+            SDL.ShowOpenFileDialog(callback, IntPtr.Zero, Game.Window, fileFilters, fileFilters.Length, null, false);
+        }
+        
         ImGui.ColorEdit3("Background Color", ref env.BackgroundColor);
-        ImGui.TextDisabled($"Background Texture: {env.BackgroundTexture?.Name ?? "None"}");
 
         int ambientSource = (int)env.AmbientLightSource;
         if (ImGui.Combo("Ambient Source", ref ambientSource, AmbientSourceNames, AmbientSourceNames.Length))
@@ -98,6 +116,24 @@ public static unsafe partial class Inspector
 
         if (ImGui.DragFloat("Exposure", ref env.TonemappingExposure, 0.05f, 0f, 10f))
             env.TonemappingExposure = Math.Max(0f, env.TonemappingExposure);
+        
+        ImGui.TextDisabled($"Color Grading LUT: {env.ColorGradingLut?.Name ?? "(None)"}");
+        if (ImGui.Button("Open Color LUT Texture"))
+        {
+            var callback = new SDL.DialogFileCallback((IntPtr userdata, IntPtr filelistPtr, int filter) =>
+            {
+                Assert.SdlCondition(filelistPtr != IntPtr.Zero);
+            
+                var list = SDL.PointerToStringArray(filelistPtr) ?? [];
+                if (list.Length == 0) return; 
+
+                var file = list[0];
+                Game.CurrentWorld.Environment.ColorGradingLut = PngReader.Load(file);
+            });
+        
+            var fileFilters = new SDL.DialogFileFilter[] { new("PNG File", "png") };
+            SDL.ShowOpenFileDialog(callback, IntPtr.Zero, Game.Window, fileFilters, fileFilters.Length, null, false);
+        }
     }
 }
 

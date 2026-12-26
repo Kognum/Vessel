@@ -7,7 +7,7 @@ cbuffer PresentUniforms : register(b0, space3) {
     float exposure;
     uint tonemappingMode;
     uint encodeSrgb;
-    float _pad;
+    float gamma;
 };
 
 Texture2D<float4> texScene : register(t0, space2);
@@ -53,8 +53,12 @@ float3 agxToneMapping(float3 color) {
     return saturate(color);
 }
 
+float3 applyGamma(float3 color) {
+    return pow(max(color, float3(0.0, 0.0, 0.0)), 1.0 / max(gamma, 1e-4));
+}
+
 float3 applyTonemapping(float3 colorIn) { // FUCK HDR
-    float3 color = max(colorIn * exposure, float3(0.0, 0.0, 0.0));
+    float3 color = applyGamma(max(colorIn * exposure, float3(0.0, 0.0, 0.0)));
     switch (tonemappingMode) {
         case TONEMAP_LINEAR:
             return saturate(color);

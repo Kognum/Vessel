@@ -31,14 +31,16 @@ public sealed class GpuTexture : IDisposable
         SDL.GPUTextureFormat format, SDL.GPUTextureUsageFlags usage,
         int depthOrArrayLayers = 1, uint mipLevelCount = 1, 
         SDL.GPUFilter filter = SDL.GPUFilter.Nearest, SDL.GPUSamplerAddressMode addressMode = SDL.GPUSamplerAddressMode.ClampToEdge, 
-        string label = "", bool array = false)
+        string label = "", bool array = false, bool is3D = false)
     {
         _ctx = ctx; Width = width; Height = height; DepthOrArrayLayers = depthOrArrayLayers; Format = format;
         
         var info = new SDL.GPUTextureCreateInfo { 
-            Type = array ? 
-                SDL.GPUTextureType.TextureType2DArray : 
-                SDL.GPUTextureType.TextureType2D,
+            Type = is3D ?
+                SDL.GPUTextureType.TextureType3D :
+                array ? 
+                    SDL.GPUTextureType.TextureType2DArray : 
+                    SDL.GPUTextureType.TextureType2D,
             Width = (uint)width, Height = (uint)height,
             Format = format, Usage = usage, 
             LayerCountOrDepth = (uint)depthOrArrayLayers, NumLevels = mipLevelCount, 
@@ -78,6 +80,19 @@ public sealed class GpuTexture : IDisposable
         _ctx.Upload(bytes, (pass, transfer) => {
             var source = new SDL.GPUTextureTransferInfo { TransferBuffer = transfer, PixelsPerRow = (uint)_width, RowsPerLayer = (uint)_height };
             var dest = new SDL.GPUTextureRegion { Texture = Handle, MipLevel = mip, Layer = layer, W = (uint)_width, H = (uint)_height, D = 1 };
+            SDL.UploadToGPUTexture(pass, in source, in dest, false);
+        });
+    }
+
+    public void UploadVolume<T>(T[] data, int bytesPerPixel, uint mip = 0) where T : unmanaged
+    {
+        var bytes = MemoryMarshal.AsBytes(data.AsSpan());
+        if (bytes.Length != checked(Width * Height * DepthOrArrayLayers * bytesPerPixel))
+            throw new ArgumentException("Volume texture data size does not match texture dimensions.");
+
+        _ctx.Upload(bytes, (pass, transfer) => {
+            var source = new SDL.GPUTextureTransferInfo { TransferBuffer = transfer, PixelsPerRow = (uint)Width, RowsPerLayer = (uint)Height };
+            var dest = new SDL.GPUTextureRegion { Texture = Handle, MipLevel = mip, Layer = 0, W = (uint)Width, H = (uint)Height, D = (uint)DepthOrArrayLayers };
             SDL.UploadToGPUTexture(pass, in source, in dest, false);
         });
     }

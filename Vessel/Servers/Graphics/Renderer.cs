@@ -73,7 +73,7 @@ internal struct PresentUniforms
     public float Exposure;
     public uint TonemappingMode;
     public uint EncodeSrgb;
-    public float Padding;
+    public float Gamma;
 }
 
 internal struct Frame
@@ -91,6 +91,8 @@ internal struct Frame
 
 public static partial class GraphicsServer
 {
+    public static float Gamma = 1f;
+    
     public static float RenderScale = 1f;
 
     internal const int MaxLights = 64;
@@ -123,12 +125,12 @@ public static partial class GraphicsServer
             [SDL.GPUTextureFormat.R16G16B16A16Float, SDL.GPUTextureFormat.R8G8B8A8Unorm, SDL.GPUTextureFormat.R16G16B16A16Float],
             true, fragmentSamplers: 4u);
         _compositePipeline = CreateShaderPipeline(
-            "composite.vert", "composite.frag",
+            "fullscreen.vert", "composite.frag",
             [SDL.GPUTextureFormat.R16G16B16A16Float],
             false, mesh: false,
             vertexUniforms: 0u, fragmentSamplers: 8u, fragmentUniforms: 1u);
         _presentPipeline = CreateShaderPipeline(
-            "composite.vert", "present.frag",
+            "fullscreen.vert", "present.frag",
             [SDL.GPUTextureFormat.R8G8B8A8Unorm],
             false, mesh: false,
             vertexUniforms: 0u, fragmentSamplers: 1u, fragmentUniforms: 1u);
@@ -136,6 +138,7 @@ public static partial class GraphicsServer
         InitializeShadows();
         InitializeAntiAliasing(swapchainFormat);
         InitializeUpscaling(swapchainFormat);
+        InitializeColorCorrection();
 
         _white = new GpuTexture(Context, 1, 1, SDL.GPUTextureFormat.R8G8B8A8Unorm, SDL.GPUTextureUsageFlags.Sampler);
         _white.UploadLayer<byte>([255, 255, 255, 255], 4);
@@ -179,6 +182,7 @@ public static partial class GraphicsServer
         ShutdownShadows();
         CleanupAntiAliasing();
         CleanupUpscaling();
+        CleanupColorCorrection();
 
         if (_gbufferPipeline != IntPtr.Zero)
         {
@@ -205,6 +209,7 @@ public static partial class GraphicsServer
     private static void PrepareSceneResources()
     {
         PrepareEnvironment();
+        PrepareColorCorrectionLut();
 
         var pool = Game.CurrentWorld.GetPool<MeshComponent>();
         for (int i = 0; i < pool.Count; i++)
@@ -289,6 +294,7 @@ public static partial class GraphicsServer
         ResizeRenderTargets(renderWidth, renderHeight);
         ResizeAntiAliasingTargets(Math.Min(renderWidth, (int)width), Math.Min(renderHeight, (int)height));
         ResizeUpscalingTargets((int)width, (int)height);
+        ResizeColorCorrectionTargets(Math.Min(renderWidth, (int)width), Math.Min(renderHeight, (int)height));
 
         ref var camera = ref GetCurrentCamera(out Entity cameraEntity);
         camera.Aspect = (float)width / height;
@@ -321,6 +327,7 @@ public static partial class GraphicsServer
         DrawGBuffer(in frame);
         DrawLighting(ref frame);
         DrawPresent(in frame);
+        DrawColorCorrection(in frame);
         DrawAntiAliasing(in frame);
         DrawUpscale(in frame);
         
@@ -477,7 +484,8 @@ public static partial class GraphicsServer
         {
             Exposure = MathF.Max(0f, env.TonemappingExposure),
             TonemappingMode = (uint)env.Tonemapping,
-            EncodeSrgb = (_encodeSrgb && RenderScale > 1f) ? 1u : 0u // SMAA doesn't like HDR, so were skipping when it is active
+            EncodeSrgb = (_encodeSrgb && RenderScale > 1f && _gpuLutTexture == null) ? 1u : 0u, // SMAA doesn't like HDR, so were skipping when it is active
+            Gamma = MathF.Max(1e-4f, Gamma)
         };
         PushFragment(frame.Command, uniforms);
 
