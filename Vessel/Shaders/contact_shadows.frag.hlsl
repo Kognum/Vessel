@@ -55,9 +55,9 @@ float4 main(FragmentInput input) : SV_Target0 {
     }
 
     float viewDist = -viewPos.z;
-    float rayLen = maxDistance * clamp(viewDist * 0.15, 1.0, 2.0);
-    float effectiveThickness = thickness * clamp(viewDist * 0.15, 1.0, 3.0);
-    float startOffset = bias * max(0.0005, viewDist * 0.002) * (1.0 + 1.5 * (1.0 - NdotL));
+    float rayLen = maxDistance * clamp(viewDist * 0.15, 1.0, 4.0);
+    float effectiveThickness = thickness * clamp(viewDist * 0.15, 1.0, 6.0);
+    float startOffset = min(bias * max(0.0005, viewDist * 0.002) * (1.0 + 1.5 * (1.0 - NdotL)), rayLen * 0.15);
     float3 rayStart = viewPos + viewN * startOffset;
 
     float jitter = ign(input.position.xy);

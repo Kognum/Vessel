@@ -99,7 +99,7 @@ float4x4 directionalShadowMatrix(int c) {
     }
 }
 
-float filterDirectionalShadow(int c, float3 worldPos, float3 normal, float NdotL) {
+float filterDirectionalShadow(int c, float3 worldPos, float3 normal, float NdotL, float shadowBias) {
     float4x4 m = directionalShadowMatrix(c);
     uint width, height, layers;
     directionalShadowMapArray.GetDimensions(width, height, layers);
@@ -109,13 +109,14 @@ float filterDirectionalShadow(int c, float3 worldPos, float3 normal, float NdotL
     float sx = length(m[0].xyz);
     float sy = length(m[1].xyz);
     float texelWorld = 2.0 / (max(sx, sy) * dims.x);
-    float3 offset = normal * texelWorld * 0.35 * sqrt(max(0.0, 1.0 - NdotL * NdotL));
+    float3 offset = normal * texelWorld * 0.65 * sqrt(max(0.0, 1.0 - NdotL * NdotL));
     float4 clip = mul(m, float4(worldPos + offset, 1.0));
     float3 p = clip.xyz / clip.w;
     float2 uv = float2(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5);
     if (any(uv < float2(0.0, 0.0)) || any(uv > float2(1.0, 1.0)) || p.z < 0.0 || p.z > 1.0) { return 1.0; }
     float lightDepthScale = length(m[2].xyz);
-    float bias = lightDepthScale * texelWorld * (0.08 + 0.25 * (1.0 - NdotL));
+    float biasScale = max(shadowBias / 0.03, 0.0);
+    float bias = lightDepthScale * texelWorld * (0.12 + 0.35 * (1.0 - NdotL)) * biasScale;
     // Project the receiver plane into shadow UV/depth space. Neighboring PCF taps
     // compare against their own plane depth rather than increasing a constant bias.
     float3 axisX = normalize(m[0].xyz);
@@ -125,34 +126,39 @@ float filterDirectionalShadow(int c, float3 worldPos, float3 normal, float NdotL
     float safeNz = (nz >= 0.0 ? 1.0 : -1.0) * max(abs(nz), 0.1);
     float2 gradient = float2(-dot(normal, axisX)/safeNz*lightDepthScale/sx*2.0,
                          dot(normal, axisY)/safeNz*lightDepthScale/sy*2.0);
+    // 4x4 bilinear-tent PCF (3x3 bilinear taps with 1-2-1 weights) for smooth sub-texel filtering.
+    float2 texelPos = uv * dims - 0.5;
+    int2 basePx = int2(floor(texelPos));
+    float2 f = frac(texelPos);
+    float wx[4] = { 1.0 - f.x, 2.0 - f.x, 1.0 + f.x, f.x };
+    float wy[4] = { 1.0 - f.y, 2.0 - f.y, 1.0 + f.y, f.y };
     float sum = 0.0;
-    float total = 0.0;
-    for (int y = -2; y <= 2; y++) {
-        for (int x = -2; x <= 2; x++) {
-            float w = float((3 - abs(x)) * (3 - abs(y)));
-            int2 samplePx = clamp(int2(uv * dims) + int2(x, y), int2(0, 0), int2(dims) - int2(1, 1));
+    for (int y = 0; y < 4; y++) {
+        for (int x = 0; x < 4; x++) {
+            float w = wx[x] * wy[y];
+            int2 samplePx = clamp(basePx + int2(x - 1, y - 1), int2(0, 0), int2(dims) - int2(1, 1));
+            float2 sampleUv = (float2(samplePx) + 0.5) / dims;
             float d = directionalShadowMapArray.SampleLevel(directionalShadowSampler,
-                float3((float2(samplePx) + 0.5) / dims, float(c)), 0.0);
-            float receiverDepth = p.z + dot(gradient, (float2(samplePx) + float2(0.5, 0.5)) / dims - uv);
+                float3(sampleUv, float(c)), 0.0);
+            float receiverDepth = p.z + dot(gradient, sampleUv - uv);
             sum += w * (receiverDepth - bias <= d ? 1.0 : 0.0);
-            total += w;
         }
     }
-    return sum / total;
+    return sum * (1.0 / 16.0);
 }
 
-float sampleDirectionalShadowCascade(float3 worldPos, float3 worldNormal, float viewDepth, float NdotL) {
+float sampleDirectionalShadowCascade(float3 worldPos, float3 worldNormal, float viewDepth, float NdotL, float shadowBias) {
     if (csmEnabled == 0u) { return 1.0; }
     int c = 0;
     if (viewDepth > csmSplits.x) { c = 1; }
     if (viewDepth > csmSplits.y) { c = 2; }
     if (viewDepth > csmSplits.z) { c = 3; }
-    float visibility = filterDirectionalShadow(c, worldPos, worldNormal, NdotL);
+    float visibility = filterDirectionalShadow(c, worldPos, worldNormal, NdotL, shadowBias);
     if (c < 3) {
         float nearDepth = (c > 0 ? csmSplits[c - 1] : 0.0);
         float farDepth = csmSplits[uint(c)];
         float blend = smoothstep(lerp(nearDepth, farDepth, 0.9), farDepth, viewDepth);
-        if (blend > 0.0) { return lerp(visibility, filterDirectionalShadow(c + 1, worldPos, worldNormal, NdotL), blend); }
+        if (blend > 0.0) { return lerp(visibility, filterDirectionalShadow(c + 1, worldPos, worldNormal, NdotL, shadowBias), blend); }
     }
     return visibility;
 }
@@ -330,6 +336,15 @@ float3 shadePixel(float2 uv) {
     float roughness = clamp(normMat.z, 0.05, 1.0);
     float specular = saturate(normMat.w);
 
+    float3 geoCross = cross(ddx(worldPos), ddy(worldPos));
+    float geoLenSq = dot(geoCross, geoCross);
+    float3 geoN = N;
+    if (geoLenSq > 1e-12) {
+        float3 candidate = geoCross * rsqrt(geoLenSq);
+        if (dot(candidate, N) < 0.0) candidate = -candidate;
+        if (dot(candidate, N) > 0.5) geoN = candidate;
+    }
+
     float4 albedoMetal = texAlbedo.SampleLevel(texAlbedoSampler, uv, 0.0);
     float3 albedo = albedoMetal.rgb;
     float metalness = saturate(albedoMetal.a);
@@ -344,8 +359,9 @@ float3 shadePixel(float2 uv) {
         if (light.type == LIGHT_DIRECTIONAL) {
             float3 L = normalize(light.directionCosOuter.xyz);
             float NdotL = max(0.0, dot(N, L));
+            float geoNdotL = max(0.0, dot(geoN, L));
             float shadow = light.shadowIndex >= 0
-                ? sampleDirectionalShadowCascade(worldPos, N, -viewPos.z, NdotL)
+                ? sampleDirectionalShadowCascade(worldPos, geoN, -viewPos.z, geoNdotL, light.shadowBias)
                 : 1.0;
             if (light.shadowIndex >= 0 && contactShadowsEnabled != 0u) {
                 shadow *= texContactShadow.SampleLevel(texContactShadowSampler, uv, 0.0);

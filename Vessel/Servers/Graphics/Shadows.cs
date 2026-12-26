@@ -101,7 +101,7 @@ public static partial class GraphicsServer
 
         float near = MathF.Max(0.01f, camera.Near);
         float maxFar = MathF.Max(near + 1f, MathF.Min(camera.Far, DefaultCsmMaxFar));
-        const float lambda = 0.5f;
+        const float lambda = 0.75f;
 
         Span<float> splits = stackalloc float[CascadeCount + 1];
         splits[0] = near;

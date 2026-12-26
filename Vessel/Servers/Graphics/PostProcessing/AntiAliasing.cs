@@ -184,8 +184,6 @@ public static partial class GraphicsServer
         SDL.BindGPUFragmentSamplers(pass, 0, _smaaBlendSamplers, (uint)_smaaBlendSamplers.Length);
         SDL.DrawGPUPrimitives(pass, 3, 1, 0, 0);
         SDL.EndGPURenderPass(pass);
-
-        // output = _sceneAa!;
     }
 
     private static byte[] LoadEmbeddedBytes(string resourceName)
