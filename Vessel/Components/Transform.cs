@@ -1,4 +1,6 @@
 using System.Numerics;
+using Vessel.Core;
+using Vessel.Helper;
 
 namespace Vessel.Components;
 
@@ -17,4 +19,85 @@ public struct TransformComponent
     public Vector3 Scale = Vector3.One;
 
     public TransformComponent() { }
+
+    public Matrix4x4 ToLocalMatrix() =>
+        Matrix4x4.CreateScale(Scale)
+        * Matrix4x4.CreateFromYawPitchRoll(RotationRadians.Y, RotationRadians.X, RotationRadians.Z)
+        * Matrix4x4.CreateTranslation(Position);
+
+    public static Matrix4x4 GetWorldMatrix(
+        World world,
+        Entity entity,
+        Dictionary<Entity, Matrix4x4>? cache = null,
+        HashSet<Entity>? visiting = null)
+    {
+        if (cache != null && cache.TryGetValue(entity, out var cached))
+            return cached;
+
+        Matrix4x4 local = world.HasComponent<TransformComponent>(entity)
+            ? world.GetComponent<TransformComponent>(entity).ToLocalMatrix()
+            : Matrix4x4.Identity;
+
+        Matrix4x4 result = local;
+        if (world.HasComponent<HierarchyComponent>(entity) && (visiting == null || visiting.Add(entity)))
+        {
+            Entity parent = world.GetComponent<HierarchyComponent>(entity).Parent;
+            if (parent != 0 && world.IsAlive(parent))
+                result = local * GetWorldMatrix(world, parent, cache, visiting);
+            visiting?.Remove(entity);
+        }
+
+        if (cache != null)
+            cache[entity] = result;
+
+        return result;
+    }
+
+    public static void GetWorldTransform(
+        World world,
+        Entity entity,
+        out Vector3 position,
+        out Quaternion rotation,
+        out Vector3 scale)
+    {
+        Matrix4x4 worldMatrix = GetWorldMatrix(world, entity);
+        if (Matrix4x4.Decompose(worldMatrix, out scale, out rotation, out position))
+            return;
+
+        position = worldMatrix.Translation;
+        rotation = Quaternion.Identity;
+        scale = Vector3.One;
+    }
+
+    public static void SetWorldTransform(
+        World world,
+        Entity entity,
+        Vector3 worldPos,
+        Quaternion? worldRot = null)
+    {
+        if (!world.HasComponent<TransformComponent>(entity))
+            return;
+
+        ref var transform = ref world.GetComponent<TransformComponent>(entity);
+
+        Entity parent = world.HasComponent<HierarchyComponent>(entity)
+            ? world.GetComponent<HierarchyComponent>(entity).Parent
+            : 0;
+
+        if (parent != 0 && world.IsAlive(parent))
+        {
+            Matrix4x4 parentWorld = GetWorldMatrix(world, parent);
+            if (Matrix4x4.Invert(parentWorld, out Matrix4x4 invParent))
+            {
+                transform.Position = Vector3.Transform(worldPos, invParent);
+                if (worldRot.HasValue && Matrix4x4.Decompose(invParent, out _, out Quaternion invParentRot, out _))
+                    transform.RotationRadians = Quaternion.Normalize(worldRot.Value * invParentRot).ToEulerRadians();
+                return;
+            }
+        }
+
+        transform.Position = worldPos;
+        if (worldRot.HasValue)
+            transform.RotationRadians = worldRot.Value.ToEulerRadians();
+    }
 }

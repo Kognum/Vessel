@@ -242,11 +242,12 @@ public static partial class GraphicsServer
         }
     }
 
+    public static SDL.GPUFilter TextureFiltering = SDL.GPUFilter.Linear;
     private static GpuTexture UploadMaterialTexture(CpuTexture data, SDL.GPUTextureFormat format)
     {
         var texture = new GpuTexture(
             Context, data.Width, data.Height, format,
-            SDL.GPUTextureUsageFlags.Sampler, filter: SDL.GPUFilter.Linear,
+            SDL.GPUTextureUsageFlags.Sampler, filter: TextureFiltering,
             addressMode: SDL.GPUSamplerAddressMode.Repeat);
         try
         {
@@ -616,7 +617,7 @@ public static partial class GraphicsServer
 
         var gpuTexture = new GpuTexture(
             Context, width, height, SDL.GPUTextureFormat.R32G32B32A32Float,
-            SDL.GPUTextureUsageFlags.Sampler, filter: SDL.GPUFilter.Linear,
+            SDL.GPUTextureUsageFlags.Sampler, filter: TextureFiltering,
             addressMode: SDL.GPUSamplerAddressMode.Repeat);
         try
         {

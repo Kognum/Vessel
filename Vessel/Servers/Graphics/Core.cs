@@ -157,11 +157,6 @@ public static partial class GraphicsServer
         }
     }
 
-    private static Matrix4x4 BuildLocalMatrix(in TransformComponent t) =>
-        Matrix4x4.CreateScale(t.Scale)
-        * Matrix4x4.CreateFromYawPitchRoll(t.RotationRadians.Y, t.RotationRadians.X, t.RotationRadians.Z)
-        * Matrix4x4.CreateTranslation(t.Position);
-
     private static void ExtractWorldPose(in Matrix4x4 worldMatrix, out Vector3 position, out Vector3 forward, out Vector3 up)
     {
         position = worldMatrix.Translation;
@@ -178,30 +173,8 @@ public static partial class GraphicsServer
         up = rawUp.LengthSquared() > 1e-8f ? Vector3.Normalize(rawUp) : Vector3.UnitY;
     }
 
-    private static Matrix4x4 ComputeEntityWorldMatrix(World world, Entity entity)
-    {
-        if (_worldMatrixCache.TryGetValue(entity, out var cached))
-            return cached;
-
-        Matrix4x4 local = Matrix4x4.Identity;
-        if (world.HasComponent<TransformComponent>(entity))
-        {
-            ref readonly var t = ref world.GetComponent<TransformComponent>(entity);
-            local = BuildLocalMatrix(in t);
-        }
-
-        Matrix4x4 result = local;
-        if (world.HasComponent<HierarchyComponent>(entity) && _worldMatrixVisiting.Add(entity))
-        {
-            Entity parent = world.GetComponent<HierarchyComponent>(entity).Parent;
-            if (parent != 0 && world.IsAlive(parent))
-                result = local * ComputeEntityWorldMatrix(world, parent);
-            _worldMatrixVisiting.Remove(entity);
-        }
-
-        _worldMatrixCache[entity] = result;
-        return result;
-    }
+    private static Matrix4x4 ComputeEntityWorldMatrix(World world, Entity entity) =>
+        TransformComponent.GetWorldMatrix(world, entity, _worldMatrixCache, _worldMatrixVisiting);
     
     #endregion
     
