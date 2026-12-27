@@ -450,17 +450,29 @@ void main(uint3 id : SV_DispatchThreadID) {
     }
 
     float sRad = surfel_radius_for_pos(s.posb.xyz, camPos.xyz);
+    float curMaxDepth = sRad * 2.0;
+
+    uint readIdx = index + readOffset;
+    SurfelMoments mPrev = moments[readIdx];
+    float prevMaxDepth = mPrev.skyData.y;
+    float trainedMaxDepth = (prevMaxDepth > 1e-4) ? prevMaxDepth : curMaxDepth;
+    bool depthExpanded = (prevMaxDepth > 1e-4) && (curMaxDepth > prevMaxDepth * 1.35);
+    if (depthExpanded) {
+        trainedMaxDepth = curMaxDepth;
+    }
+
     uint depthBase = surfel_depth_base_index(index);
     uint depthTexels = SURFEL_DEPTH_TEXELS * SURFEL_DEPTH_TEXELS;
     for (uint di = 0u; di < depthTexels; di = di + 1u) {
-        surfelDepthWrite[depthBase + di] = surfelDepthRead[depthBase + di];
+        float4 dVal = surfelDepthRead[depthBase + di];
+        if (depthExpanded && dVal.w > 0.0 && dVal.x >= prevMaxDepth * 0.65 && dVal.x < curMaxDepth * 0.9) {
+            dVal = float4(0.0, 0.0, 0.0, 0.0);
+        }
+        surfelDepthWrite[depthBase + di] = dVal;
     }
 
     TangentBasis basis = getTangentBasis(surfel_normal(s));
     float3 nW = basis.n;
-
-    uint readIdx = index + readOffset;
-    SurfelMoments mPrev = moments[readIdx];
 
     MSMEData msmeState;
     msmeState.mean = mPrev.irradiance.xyz;
@@ -474,7 +486,7 @@ void main(uint3 id : SV_DispatchThreadID) {
     uint birthFrame = uint(s.posb.w);
     uint sinceBirth = frame - birthFrame;
 
-    if (sinceBirth > 32u && msmeState.inconsistency < 0.3 && ((index + frame) & 3u) != 0u) {
+    if (!depthExpanded && sinceBirth > 32u && msmeState.inconsistency < 0.3 && ((index + frame) & 3u) != 0u) {
         moments[index + writeOffset] = mPrev;
         return;
     }
@@ -494,8 +506,8 @@ void main(uint3 id : SV_DispatchThreadID) {
         sampleCount = max(sampleCount, (sinceBirth <= 2u) ? 32u : 16u);
     }
 
-    uint DEPTH_PROBE_STRIDE = 4u;
-    bool doProbe = (((index ^ frame) & (DEPTH_PROBE_STRIDE - 1u)) == 0u);
+    bool runEveryFrameProbe = depthExpanded || sinceBirth <= 32u;
+    bool doProbe = runEveryFrameProbe || (((index + frame) & 3u) == 0u);
 
     Ray ray;
     float eps = radius_based_epsilon(sRad);
@@ -503,7 +515,8 @@ void main(uint3 id : SV_DispatchThreadID) {
 
     if (doProbe) {
         uint binCount = SURFEL_DEPTH_TEXELS * SURFEL_DEPTH_TEXELS;
-        uint bin = (frame + index * 13u) % binCount;
+        uint probeStep = runEveryFrameProbe ? frame : ((frame + index) >> 2u);
+        uint bin = (probeStep + index * 13u) % binCount;
         uint bx = bin % SURFEL_DEPTH_TEXELS;
         uint by = bin / SURFEL_DEPTH_TEXELS;
 
@@ -646,5 +659,6 @@ void main(uint3 id : SV_DispatchThreadID) {
     moments[outIdx].irradiance = float4(msmeState.mean, totalCount);
     moments[outIdx].msmeData0 = float4(msmeState.shortMean, msmeState.vbbr);
     moments[outIdx].msmeData1 = float4(msmeState.variance, msmeState.inconsistency);
-    moments[outIdx].skyData = float4(skyVis, 0.0, 0.0, 0.0);
+    trainedMaxDepth = min(trainedMaxDepth, curMaxDepth);
+    moments[outIdx].skyData = float4(skyVis, trainedMaxDepth, 0.0, 0.0);
 }

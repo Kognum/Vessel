@@ -222,7 +222,7 @@ float surfel_radial_occlusion(
     float dist,
     float4 params
 ) {
-    if (dist <= 0.0001) { return 0.0; }
+    if (dist <= 0.0001) { return 1.0; }
 
     float3 n = normalize(normalWS);
     float3 up = (abs(n.z) < 0.999) ? float3(0.0, 0.0, 1.0) : float3(1.0, 0.0, 0.0);
@@ -245,7 +245,7 @@ float surfel_radial_occlusion_rw(
     float dist,
     float4 params
 ) {
-    if (dist <= 0.0001) { return 0.0; }
+    if (dist <= 0.0001) { return 1.0; }
 
     float3 n = normalize(normalWS);
     float3 up = (abs(n.z) < 0.999) ? float3(0.0, 0.0, 1.0) : float3(1.0, 0.0, 0.0);

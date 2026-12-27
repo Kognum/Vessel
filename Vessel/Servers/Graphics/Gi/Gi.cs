@@ -62,7 +62,6 @@ public static partial class GraphicsServer
 
     private static readonly SDL.GPUTextureSamplerBinding[] _giSamplers2 = new SDL.GPUTextureSamplerBinding[2];
     private static readonly IntPtr[] _giRo1 = new IntPtr[1];
-    private static readonly IntPtr[] _giRo3 = new IntPtr[3];
     private static readonly IntPtr[] _giRo4 = new IntPtr[4];
     private static readonly IntPtr[] _giRo5 = new IntPtr[5];
     private static readonly IntPtr[] _giRo7 = new IntPtr[7];
@@ -71,7 +70,7 @@ public static partial class GraphicsServer
     {
         _giPreparePipeline = CreateComputePipeline("gi_prepare_init.comp", 64, readwriteStorageBuffers: 4);
         _giDispatchArgsPipeline = CreateComputePipeline("gi_dispatch_args.comp", 1, readonlyStorageBuffers: 1, readwriteStorageBuffers: 1);
-        _giFindMissingPipeline = CreateComputePipeline("gi_find_missing.comp", 8, 8, 1, samplers: 2, readonlyStorageBuffers: 3, readwriteStorageBuffers: 4, uniformBuffers: 1);
+        _giFindMissingPipeline = CreateComputePipeline("gi_find_missing.comp", 8, 8, 1, samplers: 2, readonlyStorageBuffers: 4, readwriteStorageBuffers: 4, uniformBuffers: 1);
         _giScheduleSelectPipeline = CreateComputePipeline("gi_schedule_select.comp", 64, readonlyStorageBuffers: 1, readwriteStorageBuffers: 1, uniformBuffers: 1);
         _giAgePipeline = CreateComputePipeline("gi_age.comp", 64, readonlyStorageBuffers: 1, readwriteStorageBuffers: 5, uniformBuffers: 1);
         _giAllocatePipeline = CreateComputePipeline("gi_allocate_main.comp", 64, readonlyStorageBuffers: 5, readwriteStorageBuffers: 7, uniformBuffers: 1);
@@ -282,14 +281,15 @@ public static partial class GraphicsServer
         _giFindRw[3] = _giTileIrradianceBuffer.AsReadWriteBinding();
         _giSamplers2[0] = _depth.Binding;
         _giSamplers2[1] = _normal!.Binding;
-        _giRo3[0] = _giPool.SurfelBuffer.Handle;
-        _giRo3[1] = _giHashGrid!.OffsetsAndListBuffer.Handle;
-        _giRo3[2] = _giPool.MomentsBuffer.Handle;
+        _giRo4[0] = _giPool.SurfelBuffer.Handle;
+        _giRo4[1] = _giHashGrid!.OffsetsAndListBuffer.Handle;
+        _giRo4[2] = _giPool.MomentsBuffer.Handle;
+        _giRo4[3] = _giPool.SurfelDepthReadBuffer.Handle;
 
         IntPtr pass = Assert.SdlPointer(SDL.BeginGPUComputePass(command, _giEmptyRwTextures, 0, _giFindRw, (uint)_giFindRw.Length));
         SDL.BindGPUComputePipeline(pass, _giFindMissingPipeline);
         SDL.BindGPUComputeSamplers(pass, 0, _giSamplers2, 2);
-        SDL.BindGPUComputeStorageBuffers(pass, 0, _giRo3, 3);
+        SDL.BindGPUComputeStorageBuffers(pass, 0, _giRo4, 4);
         PushCompute(command, in uData);
         SDL.DispatchGPUCompute(pass, (uint)tileW, (uint)tileH, 1);
         SDL.EndGPUComputePass(pass);

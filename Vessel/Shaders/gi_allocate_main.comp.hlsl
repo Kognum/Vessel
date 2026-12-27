@@ -108,7 +108,7 @@ void main(uint3 id : SV_DispatchThreadID) {
                     moments[historySlot].irradiance = float4(seedColor, priorCount);
                     moments[historySlot].msmeData0 = float4(seedColor, 1.0);
                     moments[historySlot].msmeData1 = float4(1.0, 1.0, 1.0, 1.0);
-                    moments[historySlot].skyData = moments[parentHistorySlot].skyData;
+                    moments[historySlot].skyData = float4(moments[parentHistorySlot].skyData.x, 0.0, 0.0, 0.0);
                 }
             }
 

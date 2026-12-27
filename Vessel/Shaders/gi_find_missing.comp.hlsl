@@ -26,11 +26,15 @@ SamplerState texNormalSampler : register(s1, space0);
 StructuredBuffer<SurfelPacked> surfels : register(t2, space0);
 StructuredBuffer<int> offsetsAndList : register(t3, space0);
 StructuredBuffer<SurfelMoments> moments : register(t4, space0);
+StructuredBuffer<float4> surfelDepth : register(t5, space0);
 
 RWStructuredBuffer<int> touched : register(u0, space1);
 RWStructuredBuffer<int> tileAlloc : register(u1, space1);
 RWStructuredBuffer<VertexPacked> candPacked : register(u2, space1);
 RWStructuredBuffer<float4> tileIrradiance : register(u3, space1);
+
+float4 load_radial_depth(uint index) { return surfelDepth[index]; }
+#include "gi_radial_depth.hlsl"
 
 groupshared uint gs_px_max_score_loc_packed;
 groupshared uint gs_px_min_score_loc_packed;
@@ -142,6 +146,16 @@ void main(uint3 wgId : SV_GroupID, uint3 localId : SV_GroupThreadID) {
 
                 float weight = (1.0 - smoothstep(0.0, maxRad, mahal)) * dotN;
                 float scoreW = (1.0 - smoothstep(0.0, surfelRadius, mahal)) * dotN;
+                if (weight > 0.0) {
+                    float eps = radius_based_epsilon(maxRad);
+                    float3 dV = worldPos - (posb.xyz + surfelNormal * eps);
+                    float distLen = length(dV);
+                    float3 dirWS = dV / max(1e-6, distLen);
+                    float occ = surfel_radial_occlusion(uint(sid), dirWS, surfelNormal, distLen, OCC_PARAMS);
+                    weight *= occ;
+                    scoreW *= occ;
+                }
+                if (weight <= 0.0) { continue; }
 
                 totalWeight += weight;
                 scoringWeight += scoreW;
@@ -170,7 +184,7 @@ void main(uint3 wgId : SV_GroupID, uint3 localId : SV_GroupThreadID) {
                     accumIrrWeight += irrW;
                 }
 
-                bool sameCellKeep = sameNormalCnt <= MAX_SURFELS_PER_CELL_FOR_KEEP_ALIVE && dotN > 0.8 && isSameHash;
+                bool sameCellKeep = sameNormalCnt <= MAX_SURFELS_PER_CELL_FOR_KEEP_ALIVE && dotN > 0.8 && isSameHash && weight > 1e-4;
                 if (sameCellKeep) {
                     InterlockedMax(touched[sid], 5);
                 }
