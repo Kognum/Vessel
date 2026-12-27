@@ -5,6 +5,10 @@ namespace Vessel.Helper;
 
 public static class Vector
 {
+    public static Vector3 Forward => Vector3.UnitZ;
+    public static Vector3 Right => -Vector3.UnitX;
+    public static Vector3 Up => Vector3.UnitY;
+    
     public static b3Vec3 ToBox3DVector3(this Vector3 v) => new b3Vec3{x = v.X, y = v.Y, z = v.Z};
     public static b3Vec2 ToBox3DVector2(this Vector2 v) => new b3Vec2{x = v.X, y = v.Y};
 

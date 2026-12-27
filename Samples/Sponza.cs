@@ -71,7 +71,7 @@ world.AddEntity(
                 if (Input.IsKeyJustPressed(SDL.Keycode.Escape))
                     Game.Quit();
 
-                if (Input.MouseCaptured) 
+                if (!Input.MouseCaptured) 
                     return;
                 
                 ref var transform = ref world.GetComponent<TransformComponent>(of: self);

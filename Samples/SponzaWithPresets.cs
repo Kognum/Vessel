@@ -62,7 +62,7 @@ GltfReader.Presets.Prefabs.Add("flycam", [
             if (Input.IsKeyJustPressed(SDL.Keycode.Escape))
                 Game.Quit();
 
-            if (Input.MouseCaptured)
+            if (!Input.MouseCaptured)
                 return;
             
             ref var transform = ref Game.CurrentWorld.GetComponent<TransformComponent>(of: self);

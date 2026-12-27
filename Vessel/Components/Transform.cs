@@ -24,15 +24,15 @@ public struct TransformComponent
         set => RotationRadians = value.ToEulerRadians();
     }
 
-    public Vector3 Forward => Vector3.Transform(Vector3.UnitZ, Rotation);
-    public Vector3 Right => Vector3.Transform(-Vector3.UnitX, Rotation);
-    public Vector3 Up => Vector3.Transform(Vector3.UnitY, Rotation);
+    public Vector3 Forward => Vector3.Transform(Helper.Vector.Forward, Rotation);
+    public Vector3 Right => Vector3.Transform(Helper.Vector.Right, Rotation);
+    public Vector3 Up => Vector3.Transform(Helper.Vector.Up, Rotation);
 
     public Vector3 HorizontalForward =>
-        Vector3.Transform(Vector3.UnitZ, Quaternion.CreateFromYawPitchRoll(RotationRadians.Y, 0f, 0f));
+        Vector3.Transform(Helper.Vector.Forward, Quaternion.CreateFromYawPitchRoll(RotationRadians.Y, 0f, 0f));
 
     public Vector3 HorizontalRight =>
-        Vector3.Transform(-Vector3.UnitX, Quaternion.CreateFromYawPitchRoll(RotationRadians.Y, 0f, 0f));
+        Vector3.Transform(Helper.Vector.Right, Quaternion.CreateFromYawPitchRoll(RotationRadians.Y, 0f, 0f));
 
     public TransformComponent() { }
 

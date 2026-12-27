@@ -1,7 +1,6 @@
 using Box3D;
 using Vessel.Components;
 using Vessel.Helper;
-using Vessel.Servers.Physics;
 using static Box3D.Box3D;
 
 namespace Vessel.Servers;
@@ -54,6 +53,7 @@ public static unsafe partial class PhysicsServer
 
         ProcessBodyEvents();
         ProcessSensorEvents();
+        ProcessRayCasts();
     }
 
     private static void ProcessBodyEvents()
