@@ -20,7 +20,7 @@ public partial class World
         [CallbackType.Draw] = new ()
     };
     
-    public void AddSystem(Action<World> system, CallbackType at) =>
+    public void AddSystem(CallbackType at, Action<World> system) =>
         _systems[at].Add(system);
 
     public void RemoveSystem(Action<World> system)

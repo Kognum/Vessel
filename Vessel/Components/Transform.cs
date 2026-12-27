@@ -9,19 +9,33 @@ public struct TransformComponent
     public Vector3 Position = Vector3.Zero;
     
     public Vector3 RotationDegrees = Vector3.Zero;
+    private Vector3 _cachedRotationDegrees = Vector3.Zero;
+    private Quaternion _rotation = Quaternion.Identity;
 
     public Vector3 RotationRadians
     {
         get => Vector3.DegreesToRadians(RotationDegrees);
-        set => RotationDegrees = Vector3.RadiansToDegrees(value);
+        set
+        {
+            RotationDegrees = Vector3.RadiansToDegrees(value);
+            _cachedRotationDegrees = RotationDegrees;
+            _rotation = value.EulerToQuaternion();
+        }
     }
     
     public Vector3 Scale = Vector3.One;
 
     public Quaternion Rotation
     {
-        get => RotationRadians.EulerToQuaternion();
-        set => RotationRadians = value.ToEulerRadians();
+        get => _rotation.LengthSquared() > 0f && RotationDegrees == _cachedRotationDegrees
+            ? _rotation
+            : RotationRadians.EulerToQuaternion();
+        set
+        {
+            _rotation = value.LengthSquared() > 0f ? Quaternion.Normalize(value) : Quaternion.Identity;
+            RotationDegrees = Vector3.RadiansToDegrees(_rotation.ToEulerRadians());
+            _cachedRotationDegrees = RotationDegrees;
+        }
     }
 
     public Vector3 Forward => Vector3.Transform(Helper.Vector.Forward, Rotation);
@@ -38,7 +52,7 @@ public struct TransformComponent
 
     public Matrix4x4 ToLocalMatrix() =>
         Matrix4x4.CreateScale(Scale)
-        * Matrix4x4.CreateFromYawPitchRoll(RotationRadians.Y, RotationRadians.X, RotationRadians.Z)
+        * Matrix4x4.CreateFromQuaternion(Rotation)
         * Matrix4x4.CreateTranslation(Position);
 
     public static Matrix4x4 GetWorldMatrix(
@@ -107,13 +121,13 @@ public struct TransformComponent
             {
                 transform.Position = Vector3.Transform(worldPos, invParent);
                 if (worldRot.HasValue && Matrix4x4.Decompose(invParent, out _, out Quaternion invParentRot, out _))
-                    transform.RotationRadians = Quaternion.Normalize(worldRot.Value * invParentRot).ToEulerRadians();
+                    transform.Rotation = Quaternion.Normalize(worldRot.Value * invParentRot);
                 return;
             }
         }
 
         transform.Position = worldPos;
         if (worldRot.HasValue)
-            transform.RotationRadians = worldRot.Value.ToEulerRadians();
+            transform.Rotation = worldRot.Value;
     }
 }

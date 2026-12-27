@@ -23,6 +23,8 @@ public static partial class GltfReader
         public required List<CameraComponent> Cameras { get; init; }
         public Dictionary<int, CpuTexture> DecodedImages { get; } = new();
         public Dictionary<int, MaterialData> Materials { get; set; } = new();
+        public Dictionary<int, Entity> NodeEntities { get; } = new();
+        public HashSet<int> AnimatedNodes { get; init; } = new();
     }
 
     public static World Load(string fullPath)
@@ -45,7 +47,8 @@ public static partial class GltfReader
             Meshes = ReadElementList(root, "meshes"),
             Nodes = ReadElementList(root, "nodes"),
             Lights = ReadLights(root, BlenderLightIntensityScale),
-            Cameras = ReadCameras(root)
+            Cameras = ReadCameras(root),
+            AnimatedNodes = CollectAnimatedNodes(root)
         };
         ctx.Materials = ReadMaterials(ctx, root);
 
@@ -74,6 +77,8 @@ public static partial class GltfReader
                 current++;
             }
         }
+
+        ReadAnimations(world, ctx, root, rootEntity);
 
         return world;
     }

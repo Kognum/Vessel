@@ -197,6 +197,111 @@ public static partial class GltfReader
         return res;
     }
 
+    private static float[] ReadFloatAccessor(LoadContext ctx, int accIdx)
+    {
+        var a = GetAccessor(ctx, accIdx);
+        int stride = a.ByteStride > 0 ? a.ByteStride : 4;
+        var res = new float[a.Count];
+
+        if (a.ComponentType == 5126) // FLOAT
+        {
+            for (int i = 0; i < a.Count; i++)
+                res[i] = BitConverter.ToSingle(a.Buffer, a.BaseOffset + i * stride);
+        }
+
+        return res;
+    }
+
+    private static Quaternion[] ReadQuatAccessor(LoadContext ctx, int accIdx, bool normalize = true)
+    {
+        var a = GetAccessor(ctx, accIdx);
+        var res = new Quaternion[a.Count];
+
+        switch (a.ComponentType)
+        {
+            case 5126: // FLOAT
+            {
+                int stride = a.ByteStride > 0 ? a.ByteStride : 16;
+                for (int i = 0; i < a.Count; i++)
+                {
+                    int pos = a.BaseOffset + i * stride;
+                    var q = new Quaternion(
+                        BitConverter.ToSingle(a.Buffer, pos),
+                        BitConverter.ToSingle(a.Buffer, pos + 4),
+                        BitConverter.ToSingle(a.Buffer, pos + 8),
+                        BitConverter.ToSingle(a.Buffer, pos + 12));
+                    res[i] = normalize ? NormalizeQuatOrIdentity(q) : q;
+                }
+                break;
+            }
+            case 5120: // BYTE normalized
+            {
+                int stride = a.ByteStride > 0 ? a.ByteStride : 4;
+                for (int i = 0; i < a.Count; i++)
+                {
+                    int pos = a.BaseOffset + i * stride;
+                    var q = new Quaternion(
+                        MathF.Max((sbyte)a.Buffer[pos] / 127f, -1f),
+                        MathF.Max((sbyte)a.Buffer[pos + 1] / 127f, -1f),
+                        MathF.Max((sbyte)a.Buffer[pos + 2] / 127f, -1f),
+                        MathF.Max((sbyte)a.Buffer[pos + 3] / 127f, -1f));
+                    res[i] = normalize ? NormalizeQuatOrIdentity(q) : q;
+                }
+                break;
+            }
+            case 5121: // UNSIGNED_BYTE normalized
+            {
+                int stride = a.ByteStride > 0 ? a.ByteStride : 4;
+                for (int i = 0; i < a.Count; i++)
+                {
+                    int pos = a.BaseOffset + i * stride;
+                    var q = new Quaternion(
+                        a.Buffer[pos] / 255f,
+                        a.Buffer[pos + 1] / 255f,
+                        a.Buffer[pos + 2] / 255f,
+                        a.Buffer[pos + 3] / 255f);
+                    res[i] = normalize ? NormalizeQuatOrIdentity(q) : q;
+                }
+                break;
+            }
+            case 5122: // SHORT normalized
+            {
+                int stride = a.ByteStride > 0 ? a.ByteStride : 8;
+                for (int i = 0; i < a.Count; i++)
+                {
+                    int pos = a.BaseOffset + i * stride;
+                    var q = new Quaternion(
+                        MathF.Max(BitConverter.ToInt16(a.Buffer, pos) / 32767f, -1f),
+                        MathF.Max(BitConverter.ToInt16(a.Buffer, pos + 2) / 32767f, -1f),
+                        MathF.Max(BitConverter.ToInt16(a.Buffer, pos + 4) / 32767f, -1f),
+                        MathF.Max(BitConverter.ToInt16(a.Buffer, pos + 6) / 32767f, -1f));
+                    res[i] = normalize ? NormalizeQuatOrIdentity(q) : q;
+                }
+                break;
+            }
+            case 5123: // UNSIGNED_SHORT normalized
+            {
+                int stride = a.ByteStride > 0 ? a.ByteStride : 8;
+                for (int i = 0; i < a.Count; i++)
+                {
+                    int pos = a.BaseOffset + i * stride;
+                    var q = new Quaternion(
+                        BitConverter.ToUInt16(a.Buffer, pos) / 65535f,
+                        BitConverter.ToUInt16(a.Buffer, pos + 2) / 65535f,
+                        BitConverter.ToUInt16(a.Buffer, pos + 4) / 65535f,
+                        BitConverter.ToUInt16(a.Buffer, pos + 6) / 65535f);
+                    res[i] = normalize ? NormalizeQuatOrIdentity(q) : q;
+                }
+                break;
+            }
+        }
+
+        return res;
+    }
+
+    private static Quaternion NormalizeQuatOrIdentity(Quaternion q) =>
+        q.LengthSquared() > 1e-12f ? Quaternion.Normalize(q) : Quaternion.Identity;
+
     private static Vector3 ReadVec3(JsonElement elem)
     {
         var e = elem.EnumerateArray();

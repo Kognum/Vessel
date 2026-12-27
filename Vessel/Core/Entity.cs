@@ -180,23 +180,19 @@ namespace Vessel.Core
         }
 
 
-        public Entity FindEntity(string called)
+        public Entity FindEntity(string query, Entity relativeTo = 0)
         {
-            var found = FindEntityOrNull(called);
-            if (found.HasValue) return found.Value;
-            throw new KeyNotFoundException($"No entity named '{called}' was found.");
+            var found = FindEntityOrNull(query, relativeTo);
+            if (found.HasValue) 
+                return found.Value;
+            else
+                throw new KeyNotFoundException($"No entity matching '{query}' was found.");
         }
-        public Entity? FindEntityOrNull(string called)
-        {
-            var pool = GetPool<HierarchyComponent>();
-            for (int i = 0; i < pool.Count; i++)
-            {
-                if (pool.Dense[i].Name == called)
-                    return pool.DenseToEntity[i];
-            }
+        public Entity? FindEntityOrNull(string query, Entity relativeTo = 0) =>
+            HierarchyComponent.Find(this, query, relativeTo);
 
-            return null;
-        }
+        public string GetEntityPath(Entity entity, Entity relativeTo = 0) =>
+            HierarchyComponent.GetPath(this, entity, relativeTo);
 
         public List<Entity> MergeFrom(World source, Entity? asChildOf = null)
         {

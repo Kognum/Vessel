@@ -76,6 +76,7 @@ public static partial class Game
 
         CurrentWorld.RunSystems(CallbackType.Update);
         UpdateWorldScripts(deltaTime);
+        if (!CurrentWorld.IsPaused) AnimationServer.Step(deltaTime);
         UpdatePhysics(deltaTime, out double physicsAlpha);
         UpdateAudio(deltaTime);
         UpdateRendering(deltaTime, physicsAlpha);

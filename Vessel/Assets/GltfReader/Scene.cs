@@ -19,8 +19,9 @@ public static partial class GltfReader
 
         Entity entity = nodeName.StartsWith(PrefabPrefix, StringComparison.Ordinal)
             ? BuildPrefabNode(world, node, nodeName, parentEntity)
-            : BuildStandardNode(world, ctx, node, nodeName, parentEntity, hasChildren);
+            : BuildStandardNode(world, ctx, nodeIdx, node, nodeName, parentEntity, hasChildren);
 
+        ctx.NodeEntities[nodeIdx] = entity;
         ApplyExtras(world, node, entity);
 
         if (hasChildren)
@@ -64,15 +65,15 @@ public static partial class GltfReader
         if (local.Position == Vector3.Zero && local.RotationDegrees == Vector3.Zero && local.Scale == Vector3.One)
             return parent;
 
-        var parentRot = Quaternion.CreateFromYawPitchRoll(parent.RotationRadians.Y, parent.RotationRadians.X, parent.RotationRadians.Z);
-        var localRot = Quaternion.CreateFromYawPitchRoll(local.RotationRadians.Y, local.RotationRadians.X, local.RotationRadians.Z);
+        var parentRot = parent.Rotation;
+        var localRot = local.Rotation;
         var combinedRot = Quaternion.CreateFromRotationMatrix(
             Matrix4x4.CreateFromQuaternion(localRot) * Matrix4x4.CreateFromQuaternion(parentRot));
 
         return new TransformComponent
         {
             Position = parent.Position + Vector3.Transform(local.Position * parent.Scale, parentRot),
-            RotationRadians = QuaternionToEulerRadians(combinedRot),
+            Rotation = combinedRot,
             Scale = parent.Scale * local.Scale
         };
     }
@@ -80,6 +81,7 @@ public static partial class GltfReader
     private static Entity BuildStandardNode(
         World world,
         LoadContext ctx,
+        int nodeIdx,
         JsonElement node,
         string nodeName,
         Entity parentEntity,
@@ -91,7 +93,7 @@ public static partial class GltfReader
         bool hasCamera = camIdx >= 0 && camIdx < ctx.Cameras.Count;
 
         bool hasDirectionalLight = hasLight && ctx.Lights[lightIdx].Type != LightType.Point;
-        bool useOrientedChild = hasMesh || hasChildren;
+        bool useOrientedChild = hasMesh || hasChildren || ctx.AnimatedNodes.Contains(nodeIdx);
         bool flipNodeForward = (hasDirectionalLight || hasCamera) && !useOrientedChild;
 
         Entity entity = world.AddEntity(nodeName, asChildOf: parentEntity);
@@ -270,29 +272,8 @@ public static partial class GltfReader
         return new TransformComponent
         {
             Position = position,
-            RotationRadians = QuaternionToEulerRadians(rotation),
+            Rotation = rotation,
             Scale = scale
         };
-    }
-
-    private static Vector3 QuaternionToEulerRadians(Quaternion q)
-    {
-        var m = Matrix4x4.CreateFromQuaternion(Quaternion.Normalize(q));
-        float pitch = MathF.Asin(Math.Clamp(-m.M32, -1f, 1f));
-        float yaw;
-        float roll;
-
-        if (MathF.Abs(MathF.Cos(pitch)) > 1e-6f)
-        {
-            yaw = MathF.Atan2(m.M31, m.M33);
-            roll = MathF.Atan2(m.M12, m.M22);
-        }
-        else
-        {
-            yaw = MathF.Atan2(-m.M13, m.M11);
-            roll = 0f;
-        }
-
-        return new Vector3(pitch, yaw, roll);
     }
 }

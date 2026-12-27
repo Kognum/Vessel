@@ -40,7 +40,7 @@ public partial class World
         GetPool<T>().AddComponent(in component, to);
     public ref T GetComponent<T>(Entity of) where T : struct =>
         ref GetPool<T>().GetComponent(of);
-    public ref T GetComponent<T>(String of) where T : struct =>
+    public ref T GetComponent<T>(string of) where T : struct =>
         ref GetPool<T>().GetComponent(FindEntity(of));
     public bool HasComponent<T>(Entity of) where T : struct =>
         GetPool<T>().HasComponent(of);
@@ -135,6 +135,11 @@ public class ComponentPool<T> : IComponentPool
             case IPhysicsComponent physics:
                 PhysicsServer.ResetBodyResources(ref physics);
                 copy = (T)physics;
+                break;
+            case AnimationPlayerComponent anim:
+                anim.Clips = new Dictionary<string, AnimationClip>(anim.Clips);
+                anim.InvalidateCache();
+                copy = (T)(object)anim;
                 break;
         }
 
