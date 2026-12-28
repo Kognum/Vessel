@@ -34,11 +34,11 @@ const float moveSpeed = 5f;
 const float sprintMultiplier = 3f;
 
 // Load Map
-string sponza = Path.Combine(entryPointDir, "Resources", "sponza.glb");
-var world = GltfReader.Load(sponza);
+string map = Path.Combine(entryPointDir, "Resources", "map_sponza.glb");
+var world = GltfReader.Load(map);
 
 // Setup Environment
-string skybox = Path.Combine(entryPointDir, "Resources", "skybox.exr");
+string skybox = Path.Combine(entryPointDir, "Resources", "skybox_day.exr");
 world.Environment.BackgroundTexture = ExrReader.Load(skybox);
 world.Environment.AmbientLightSource = AmbientLightSource.Sky;
 
@@ -54,7 +54,7 @@ world.AddEntity(
         new CameraComponent(),
         new ScriptComponent
         {
-            OnSceneEnter = (self) =>
+            OnSceneEnter = (world, self) =>
             {
                 Input.MouseCaptured = true;
                 
@@ -66,7 +66,7 @@ world.AddEntity(
                 Input.AddAction("down", Input.Binding.WithKey(SDL.Keycode.Q));
                 Input.AddAction("sprint", Input.Binding.WithKey(SDL.Keycode.LShift));
             },
-            OnUpdate = (self, dt) =>
+            OnUpdate = (world, self, dt) =>
             {
                 if (Input.IsKeyJustPressed(SDL.Keycode.Escape))
                     Game.Quit();

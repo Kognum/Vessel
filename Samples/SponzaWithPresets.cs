@@ -32,7 +32,7 @@ const float moveSpeed = 5f;
 const float sprintMultiplier = 3f;
 
 // Setup Environment
-string skybox = Path.Combine(entryPointDir, "Resources", "skybox.exr");
+string skybox = Path.Combine(entryPointDir, "Resources", "skybox_day.exr");
 GltfReader.Presets.Environments.Add("default", new Environment
 {
     BackgroundTexture = ExrReader.Load(skybox),
@@ -45,7 +45,7 @@ GltfReader.Presets.Prefabs.Add("flycam", [
     new CameraComponent(),
     new ScriptComponent
     {
-        OnSceneEnter = (self) =>
+        OnSceneEnter = (world, self) =>
         {
             Input.MouseCaptured = true;
             
@@ -57,7 +57,7 @@ GltfReader.Presets.Prefabs.Add("flycam", [
             Input.AddAction("down", Input.Binding.WithKey(SDL.Keycode.Q));
             Input.AddAction("sprint", Input.Binding.WithKey(SDL.Keycode.LShift));
         },
-        OnUpdate = (self, dt) =>
+        OnUpdate = (world, self, dt) =>
         {
             if (Input.IsKeyJustPressed(SDL.Keycode.Escape))
                 Game.Quit();
@@ -65,7 +65,7 @@ GltfReader.Presets.Prefabs.Add("flycam", [
             if (!Input.MouseCaptured)
                 return;
             
-            ref var transform = ref Game.CurrentWorld.GetComponent<TransformComponent>(of: self);
+            ref var transform = ref world.GetComponent<TransformComponent>(of: self);
 
             transform.RotationDegrees.Y -= Input.MouseDelta.X * mouseSensitivity;
             transform.RotationDegrees.X = Math.Clamp(transform.RotationDegrees.X + Input.MouseDelta.Y * mouseSensitivity, -80f, 80f);
@@ -89,8 +89,9 @@ GltfReader.Presets.Prefabs.Add("flycam", [
 ]);
 
 // Load Map
-string sponza = Path.Combine(entryPointDir, "Resources", "sponza_with_presets.glb");
-HotReloader.WatchFor(sponza, 
-    onReload: (path) => Game.CurrentWorld = GltfReader.Load(path));
+string map = Path.Combine(entryPointDir, "Resources", "map_sponza_with_presets.glb");
+HotReloader.WatchFor(map, 
+    onReload: (path) => Game.CurrentWorld = GltfReader.Load(path)
+    );
 
 Game.Run();

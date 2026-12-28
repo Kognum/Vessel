@@ -38,7 +38,7 @@ const float standingHeight = 2.2f;
 const float crouchHeight = 1.6f;
 
 // Setup Environment
-string skybox = Path.Combine(entryPointDir, "Resources", "skybox.exr");
+string skybox = Path.Combine(entryPointDir, "Resources", "skybox_day.exr");
 GltfReader.Presets.Environments.Add("default", new Environment
 {
     BackgroundTexture = ExrReader.Load(skybox),
@@ -54,7 +54,7 @@ GltfReader.Presets.Prefabs.Add("firstperson", [
     },
     new ScriptComponent
     {
-        OnSceneEnter = (self) =>
+        OnSceneEnter = (world, self) =>
         {
             Input.MouseCaptured = true;
 
@@ -66,7 +66,7 @@ GltfReader.Presets.Prefabs.Add("firstperson", [
             Input.AddAction("jump", Input.Binding.WithKey(SDL.Keycode.Space));
             Input.AddAction("crouch", Input.Binding.WithKey(SDL.Keycode.LCtrl));
 
-            Game.CurrentWorld.AddEntity(
+            world.AddEntity(
                 called: "head",
                 asChildOf: self,
                 withComponents: [
@@ -74,7 +74,7 @@ GltfReader.Presets.Prefabs.Add("firstperson", [
                     new CameraComponent(),
                     ]);
         },
-        OnPhysicsUpdate = (self, dt) =>
+        OnPhysicsUpdate = (world, self, dt) =>
         {
             if (Input.IsKeyJustPressed(SDL.Keycode.Escape))
                 Game.Quit();
@@ -82,8 +82,8 @@ GltfReader.Presets.Prefabs.Add("firstperson", [
             if (!Input.MouseCaptured)
                 return;
             
-            ref var headTransform = ref Game.CurrentWorld.GetComponent<TransformComponent>(of: "head");
-            ref var physicsBody = ref Game.CurrentWorld.GetComponent<KinematicBodyComponent>(of: self);
+            ref var headTransform = ref world.GetComponent<TransformComponent>(of: "head");
+            ref var physicsBody = ref world.GetComponent<KinematicBodyComponent>(of: self);
 
             headTransform.RotationDegrees.Y -= Input.MouseDelta.X * mouseSensitivity;
             headTransform.RotationDegrees.X = Math.Clamp(headTransform.RotationDegrees.X + Input.MouseDelta.Y * mouseSensitivity, -80f, 80f);
@@ -94,14 +94,14 @@ GltfReader.Presets.Prefabs.Add("firstperson", [
             headTransform.Position.Y = float.Lerp(headTransform.Position.Y, targetHeight, (float)dt*10f);
 
             var move = Input.GetVector("strafe_left", "strafe_right", "backward", "forward");
-            var isSprinting = Input.IsActionPressed("sprint");
+            var isSprinting = Input.IsActionPressed("sprint") && move != Vector2.Zero;
             float speed = isCrouching
                 ? walkSpeed * crouchMultiplier
                 : isSprinting
                     ? walkSpeed * sprintMultiplier
                     : walkSpeed;
             
-            ref var camera = ref Game.CurrentWorld.GetComponent<CameraComponent>(of: "head");
+            ref var camera = ref world.GetComponent<CameraComponent>(of: "head");
             var cameraFov = isSprinting ? 70f : 60f;
             camera.PerspectiveFov = float.Lerp(camera.PerspectiveFov, cameraFov, (float)dt * 10f);
 
@@ -122,8 +122,9 @@ GltfReader.Presets.Prefabs.Add("firstperson", [
 // Load Map
 GraphicsServer.TextureFiltering = SDL.GPUFilter.Nearest;
 
-string de_dust2 = Path.Combine(entryPointDir, "Resources", "de_dust2.glb");
-HotReloader.WatchFor(de_dust2, 
-    onReload: (path) => Game.CurrentWorld = GltfReader.Load(path));
+string map = Path.Combine(entryPointDir, "Resources", "map_de_dust2.glb");
+HotReloader.WatchFor(map, 
+    onReload: (path) => Game.CurrentWorld = GltfReader.Load(path)
+    );
 
 Game.Run();
