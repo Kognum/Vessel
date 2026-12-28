@@ -26,6 +26,7 @@ using Vessel;
 using Vessel.Assets;
 using Vessel.Components;
 using Vessel.Helper;
+using Vessel.Servers;
 using Vessel.Servers.Graphics;
 var entryPointDir = AppContext.GetData("EntryPointFileDirectoryPath")! as string ?? "";
 
@@ -56,34 +57,34 @@ world.AddEntity(
         {
             OnSceneEnter = (world, self) =>
             {
-                Input.MouseCaptured = true;
+                InputServer.MouseCaptured = true;
                 
-                Input.AddAction("forward", Input.Binding.WithKey(SDL.Keycode.W));
-                Input.AddAction("backward", Input.Binding.WithKey(SDL.Keycode.S));
-                Input.AddAction("strafe_left", Input.Binding.WithKey(SDL.Keycode.A));
-                Input.AddAction("strafe_right", Input.Binding.WithKey(SDL.Keycode.D));
-                Input.AddAction("up", Input.Binding.WithKey(SDL.Keycode.E));
-                Input.AddAction("down", Input.Binding.WithKey(SDL.Keycode.Q));
-                Input.AddAction("sprint", Input.Binding.WithKey(SDL.Keycode.LShift));
+                InputServer.AddAction("forward", InputServer.Binding.WithKey(SDL.Keycode.W));
+                InputServer.AddAction("backward", InputServer.Binding.WithKey(SDL.Keycode.S));
+                InputServer.AddAction("strafe_left", InputServer.Binding.WithKey(SDL.Keycode.A));
+                InputServer.AddAction("strafe_right", InputServer.Binding.WithKey(SDL.Keycode.D));
+                InputServer.AddAction("up", InputServer.Binding.WithKey(SDL.Keycode.E));
+                InputServer.AddAction("down", InputServer.Binding.WithKey(SDL.Keycode.Q));
+                InputServer.AddAction("sprint", InputServer.Binding.WithKey(SDL.Keycode.LShift));
             },
             OnUpdate = (world, self, dt) =>
             {
-                if (Input.IsKeyJustPressed(SDL.Keycode.Escape))
+                if (InputServer.IsKeyJustPressed(SDL.Keycode.Escape))
                     Game.Quit();
 
-                if (!Input.MouseCaptured) 
+                if (!InputServer.MouseCaptured) 
                     return;
                 
                 ref var transform = ref world.GetComponent<TransformComponent>(of: self);
 
-                transform.RotationDegrees.Y -= Input.MouseDelta.X * mouseSensitivity;
-                transform.RotationDegrees.X = Math.Clamp(transform.RotationDegrees.X + Input.MouseDelta.Y * mouseSensitivity, -80f, 80f);
+                transform.RotationDegrees.Y -= InputServer.MouseDelta.X * mouseSensitivity;
+                transform.RotationDegrees.X = Math.Clamp(transform.RotationDegrees.X + InputServer.MouseDelta.Y * mouseSensitivity, -80f, 80f);
 
-                Vector2 move = Input.GetVector("strafe_left", "strafe_right", "backward", "forward");
-                float vertical = Input.GetAxis("down", "up");
+                Vector2 move = InputServer.GetVector("strafe_left", "strafe_right", "backward", "forward");
+                float vertical = InputServer.GetAxis("down", "up");
                 
                 float speed = moveSpeed 
-                    * (Input.IsActionPressed("sprint") 
+                    * (InputServer.IsActionPressed("sprint") 
                         ? sprintMultiplier 
                         : 1f);
 

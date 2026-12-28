@@ -62,37 +62,37 @@ prefab.AddEntity(
         {
             OnSceneEnter = (world, self) =>
             {
-                Input.MouseCaptured = true;
+                InputServer.MouseCaptured = true;
 
-                Input.AddAction("forward", Input.Binding.WithKey(SDL.Keycode.W));
-                Input.AddAction("backward", Input.Binding.WithKey(SDL.Keycode.S));
-                Input.AddAction("strafe_left", Input.Binding.WithKey(SDL.Keycode.A));
-                Input.AddAction("strafe_right", Input.Binding.WithKey(SDL.Keycode.D));
-                Input.AddAction("sprint", Input.Binding.WithKey(SDL.Keycode.LShift));
-                Input.AddAction("jump", Input.Binding.WithKey(SDL.Keycode.Space));
-                Input.AddAction("crouch", Input.Binding.WithKey(SDL.Keycode.LCtrl));
+                InputServer.AddAction("forward", InputServer.Binding.WithKey(SDL.Keycode.W));
+                InputServer.AddAction("backward", InputServer.Binding.WithKey(SDL.Keycode.S));
+                InputServer.AddAction("strafe_left", InputServer.Binding.WithKey(SDL.Keycode.A));
+                InputServer.AddAction("strafe_right", InputServer.Binding.WithKey(SDL.Keycode.D));
+                InputServer.AddAction("sprint", InputServer.Binding.WithKey(SDL.Keycode.LShift));
+                InputServer.AddAction("jump", InputServer.Binding.WithKey(SDL.Keycode.Space));
+                InputServer.AddAction("crouch", InputServer.Binding.WithKey(SDL.Keycode.LCtrl));
             },
             OnPhysicsUpdate = (world, self, dt) =>
             {
-                if (Input.IsKeyJustPressed(SDL.Keycode.Escape))
+                if (InputServer.IsKeyJustPressed(SDL.Keycode.Escape))
                     Game.Quit();
                 
-                if (!Input.MouseCaptured)
+                if (!InputServer.MouseCaptured)
                     return;
                 
                 ref var headTransform = ref world.GetComponent<TransformComponent>(of: "head");
                 ref var physicsBody = ref world.GetComponent<KinematicBodyComponent>(of: self);
 
-                headTransform.RotationDegrees.Y -= Input.MouseDelta.X * mouseSensitivity;
-                headTransform.RotationDegrees.X = Math.Clamp(headTransform.RotationDegrees.X + Input.MouseDelta.Y * mouseSensitivity, -80f, 80f);
+                headTransform.RotationDegrees.Y -= InputServer.MouseDelta.X * mouseSensitivity;
+                headTransform.RotationDegrees.X = Math.Clamp(headTransform.RotationDegrees.X + InputServer.MouseDelta.Y * mouseSensitivity, -80f, 80f);
                 
-                var isCrouching = Input.IsActionPressed("crouch") && physicsBody.OnFloor;
+                var isCrouching = InputServer.IsActionPressed("crouch") && physicsBody.OnFloor;
                 float targetHeight = isCrouching ? crouchHeight : standingHeight;
                 physicsBody.Shape.Height = targetHeight;
                 headTransform.Position.Y = float.Lerp(headTransform.Position.Y, targetHeight, (float)dt*10f);
 
-                var move = Input.GetVector("strafe_left", "strafe_right", "backward", "forward");
-                var isSprinting = Input.IsActionPressed("sprint") && move != Vector2.Zero;
+                var move = InputServer.GetVector("strafe_left", "strafe_right", "backward", "forward");
+                var isSprinting = InputServer.IsActionPressed("sprint") && move != Vector2.Zero;
                 float speed = isCrouching
                     ? walkSpeed * crouchMultiplier
                     : isSprinting
@@ -110,7 +110,7 @@ prefab.AddEntity(
                 physicsBody.Velocity.Z = float.Lerp(physicsBody.Velocity.Z, desiredDir.Z * speed, (float)dt*10f);
 
                 if (physicsBody.OnFloor)
-                    physicsBody.Velocity.Y = Input.IsActionJustPressed("jump") ? jumpSpeed : 0f;
+                    physicsBody.Velocity.Y = InputServer.IsActionJustPressed("jump") ? jumpSpeed : 0f;
                 else
                     physicsBody.Velocity.Y += PhysicsServer.Gravity * (float)dt;
             }

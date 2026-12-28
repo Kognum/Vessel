@@ -20,17 +20,17 @@ using Vessel;
 using Vessel.Assets;
 using Vessel.Components;
 using Vessel.Core;
+using Vessel.Helper;
 using Vessel.Servers;
 using Vessel.Servers.Graphics;
 using Environment = Vessel.Servers.Graphics.Environment;
 var entryPointDir = AppContext.GetData("EntryPointFileDirectoryPath")! as string ?? "";
 
 // Setup Environment
-string skybox = Path.Combine(entryPointDir, "Resources", "skybox_night.exr");
 GltfReader.Presets.Environments.Add("default", new Environment
 {
-    BackgroundTexture = ExrReader.Load(skybox),
-    AmbientLightSource = AmbientLightSource.Sky,
+    BackgroundColor = Color.Black,
+    AmbientLightSource = AmbientLightSource.Color,
 });
 
 // Load Map
