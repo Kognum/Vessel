@@ -60,6 +60,8 @@ public static partial class AudioServer
         _buses.Clear();
         _warnedMissingBuses.Clear();
 
+        Studio.Unload();
+
         if (_studioSystem.isValid())
             _studioSystem.release();
 
@@ -103,6 +105,8 @@ public static partial class AudioServer
 
         _hasLastListenerPos = false;
         _lastListenerPos = default;
+
+        Studio.StopAllEvents(immediate: true);
     }
 
     public static void CreateBus(string name, string parentBus = MasterBusName)
