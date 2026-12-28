@@ -26,7 +26,7 @@ using Vessel.Servers.Graphics;
 using Environment = Vessel.Servers.Graphics.Environment;
 var entryPointDir = AppContext.GetData("EntryPointFileDirectoryPath")! as string ?? "";
 
-// Setup Environment
+// Presets
 GltfReader.Presets.Environments.Add("default", new Environment
 {
     BackgroundColor = Color.Black,
@@ -36,7 +36,7 @@ GltfReader.Presets.Environments.Add("default", new Environment
 string music = Path.Combine(entryPointDir, "Resources", "audio_party.ogg");
 GltfReader.Presets.AudioClips.Add("party", OggReader.Load(music));
 
-// Load Map
+// Map
 GraphicsServer.TextureFiltering = SDL.GPUFilter.Nearest;
 string map = Path.Combine(entryPointDir, "Resources", "map_party.glb");
 HotReloader.WatchFor(map, onReload: 
