@@ -41,7 +41,7 @@ HotReloader.WatchFor(map, onReload:
 
 // Setup
 Game.CurrentWorld.AddSystem(at: CallbackType.Startup, (world) => {
-    // world.GetComponent<AnimationPlayerComponent>("Empty/AnimationPlayer").Play("EmptyAction");
+    world.GetComponent<AnimationPlayerComponent>("Empty/AnimationPlayer").Play("EmptyAction");
     world.GetComponent<AnimationPlayerComponent>("Point/AnimationPlayer").Play("PointAction");
     world.GetComponent<AnimationPlayerComponent>("Point.001/AnimationPlayer").Play("Point.001Action");
     world.GetComponent<AnimationPlayerComponent>("Skinned Mesh 18/root/AnimationPlayer").Play("Dance_Simple");
