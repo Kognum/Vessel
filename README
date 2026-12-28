@@ -9,13 +9,13 @@
   ::::    :: :::: :::: ::  :::: ::   :: ::::  :: ::::
    :     : :: ::  :: : :   :: : :   : :: ::  : :: : :
    
-Bring-Your-Own-Editor Style CPU-Bound Declarative ECS Game Engine, aimed at being as straightforward, streamlined and modern as possible. Powered by C#, SDL3, Box3d and FMOD.
+Bring-Your-Own-Editor Style CPU-Bound Declarative ECS Game Engine, aimed at being as straightforward, streamlined and modern as possible. Powered by C#, SDL3, Box3D and FMOD.
 Check /Samples to see how it works.
 
 WHY?
-- Bring-Your-Own-Editor: Didn't want the artists in my team to lean a new editor, if they are doing well in Blender, then they should keep using it.
-- CPU-Bound: Making a GPU-Driven renderer is too overkill and hard for most indie games, but i still wanted it to be faster than a classic OOP-focused engine architecture (fair since even Godot prefer using large sets of arrays and SIMD behind it's scene tree). 
-- Declarative ECS: Provides a good middle ground for development speed (code focused, instead of editor focused pipeline) and feature implementation simplicity (like in old engines).
-- Powered by C#, SDL3, Box3d and FMOD: I wanted to depend only on established libraries, C# makes it easy by having an big ecosystem, easy memory management and easy multiplatform tooling via NativeAOT.
+- Bring-Your-Own-Editor: Didn't want the artists in my team to lean a new editor, if they're doing well in Blender, then they should keep using it.
+- CPU-Bound: Making a GPU-Driven renderer is too overkill and hard for most indie games, but i still wanted it to be faster than a classic OOP-focused engine architecture (fair since even Godot prefer using a data oriented design behind it's scene tree). 
+- Declarative ECS: Provides a good middle ground for development speed (code focused, instead of editor focused pipeline) and feature implementation simplicity (like in older engines).
+- Powered by C#, SDL3, Box3d and FMOD: I wanted to depend only on established libraries, C# makes it easy by having an big ecosystem, easy memory management and easy multiplatform tooling (via NativeAOT).
 
 https://kognum.com/
