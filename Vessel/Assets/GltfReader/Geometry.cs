@@ -16,6 +16,7 @@ public static partial class GltfReader
 
         var meshJson = ctx.Meshes[meshIdx];
         var vertices = new List<MeshVertex>();
+        List<SkinVertex>? skinVertices = null;
         var indices = new List<uint>();
         var groups = new List<CpuMesh.SubMeshGroup>();
         var materials = new List<MaterialData>();
@@ -33,13 +34,36 @@ public static partial class GltfReader
             var positions = ReadVec3Accessor(ctx, posProp.GetInt32());
             var normals = attrs.TryGetProperty("NORMAL", out var norProp) ? ReadVec3Accessor(ctx, norProp.GetInt32()) : null;
             var uvs = attrs.TryGetProperty("TEXCOORD_0", out var uvProp) ? ReadVec2Accessor(ctx, uvProp.GetInt32()) : null;
+            var joints = attrs.TryGetProperty("JOINTS_0", out var jntProp) ? ReadJointsAccessor(ctx, jntProp.GetInt32()) : null;
+            var weights = attrs.TryGetProperty("WEIGHTS_0", out var wgtProp) ? ReadWeightsAccessor(ctx, wgtProp.GetInt32()) : null;
+            bool primHasSkin = joints != null && weights != null;
 
             uint baseVertex = (uint)vertices.Count;
+            if (primHasSkin && skinVertices == null)
+            {
+                skinVertices = new List<SkinVertex>((int)baseVertex + positions.Length);
+                for (int i = 0; i < baseVertex; i++)
+                    skinVertices.Add(new SkinVertex(0, 0, 0, 0, new Vector4(1f, 0f, 0f, 0f)));
+            }
+
             for (int i = 0; i < positions.Length; i++)
             {
                 Vector3 n = normals != null && i < normals.Length ? normals[i] : Vector3.UnitY;
                 Vector2 uv = uvs != null && i < uvs.Length ? new Vector2(uvs[i].X, 1.0f - uvs[i].Y) : Vector2.Zero;
                 vertices.Add(new MeshVertex(positions[i], n, uv));
+
+                if (skinVertices != null)
+                {
+                    if (primHasSkin && i < joints!.Length && i < weights!.Length)
+                    {
+                        var j = joints[i];
+                        skinVertices.Add(new SkinVertex(j.J0, j.J1, j.J2, j.J3, weights[i]));
+                    }
+                    else
+                    {
+                        skinVertices.Add(new SkinVertex(0, 0, 0, 0, new Vector4(1f, 0f, 0f, 0f)));
+                    }
+                }
             }
 
             int startIdx = indices.Count;
@@ -82,6 +106,7 @@ public static partial class GltfReader
         {
             Name = GetString(meshJson, "name", "GltfMesh"),
             Vertices = vertices.ToArray(),
+            SkinVertices = skinVertices?.ToArray(),
             Indices = indices.ToArray()
         };
         cpuMesh.Groups.AddRange(groups);

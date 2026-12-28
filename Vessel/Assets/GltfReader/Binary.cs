@@ -302,6 +302,130 @@ public static partial class GltfReader
     private static Quaternion NormalizeQuatOrIdentity(Quaternion q) =>
         q.LengthSquared() > 1e-12f ? Quaternion.Normalize(q) : Quaternion.Identity;
 
+    private static (uint J0, uint J1, uint J2, uint J3)[] ReadJointsAccessor(LoadContext ctx, int accIdx)
+    {
+        var a = GetAccessor(ctx, accIdx);
+        var res = new (uint, uint, uint, uint)[a.Count];
+
+        if (a.ComponentType == 5121) // UNSIGNED_BYTE
+        {
+            int stride = a.ByteStride > 0 ? a.ByteStride : 4;
+            for (int i = 0; i < a.Count; i++)
+            {
+                int pos = a.BaseOffset + i * stride;
+                res[i] = (a.Buffer[pos], a.Buffer[pos + 1], a.Buffer[pos + 2], a.Buffer[pos + 3]);
+            }
+        }
+        else if (a.ComponentType == 5123) // UNSIGNED_SHORT
+        {
+            int stride = a.ByteStride > 0 ? a.ByteStride : 8;
+            for (int i = 0; i < a.Count; i++)
+            {
+                int pos = a.BaseOffset + i * stride;
+                res[i] = (
+                    BitConverter.ToUInt16(a.Buffer, pos),
+                    BitConverter.ToUInt16(a.Buffer, pos + 2),
+                    BitConverter.ToUInt16(a.Buffer, pos + 4),
+                    BitConverter.ToUInt16(a.Buffer, pos + 6));
+            }
+        }
+
+        return res;
+    }
+
+    private static Vector4[] ReadWeightsAccessor(LoadContext ctx, int accIdx)
+    {
+        var a = GetAccessor(ctx, accIdx);
+        var res = new Vector4[a.Count];
+
+        switch (a.ComponentType)
+        {
+            case 5126: // FLOAT
+            {
+                int stride = a.ByteStride > 0 ? a.ByteStride : 16;
+                for (int i = 0; i < a.Count; i++)
+                {
+                    int pos = a.BaseOffset + i * stride;
+                    res[i] = NormalizeWeights(new Vector4(
+                        BitConverter.ToSingle(a.Buffer, pos),
+                        BitConverter.ToSingle(a.Buffer, pos + 4),
+                        BitConverter.ToSingle(a.Buffer, pos + 8),
+                        BitConverter.ToSingle(a.Buffer, pos + 12)));
+                }
+                break;
+            }
+            case 5121: // UNSIGNED_BYTE normalized
+            {
+                int stride = a.ByteStride > 0 ? a.ByteStride : 4;
+                for (int i = 0; i < a.Count; i++)
+                {
+                    int pos = a.BaseOffset + i * stride;
+                    res[i] = NormalizeWeights(new Vector4(
+                        a.Buffer[pos] / 255f,
+                        a.Buffer[pos + 1] / 255f,
+                        a.Buffer[pos + 2] / 255f,
+                        a.Buffer[pos + 3] / 255f));
+                }
+                break;
+            }
+            case 5123: // UNSIGNED_SHORT normalized
+            {
+                int stride = a.ByteStride > 0 ? a.ByteStride : 8;
+                for (int i = 0; i < a.Count; i++)
+                {
+                    int pos = a.BaseOffset + i * stride;
+                    res[i] = NormalizeWeights(new Vector4(
+                        BitConverter.ToUInt16(a.Buffer, pos) / 65535f,
+                        BitConverter.ToUInt16(a.Buffer, pos + 2) / 65535f,
+                        BitConverter.ToUInt16(a.Buffer, pos + 4) / 65535f,
+                        BitConverter.ToUInt16(a.Buffer, pos + 6) / 65535f));
+                }
+                break;
+            }
+        }
+
+        return res;
+    }
+
+    private static Vector4 NormalizeWeights(Vector4 w)
+    {
+        float sum = w.X + w.Y + w.Z + w.W;
+        return sum > 1e-6f ? w / sum : new Vector4(1f, 0f, 0f, 0f);
+    }
+
+    private static Matrix4x4[] ReadMat4Accessor(LoadContext ctx, int accIdx)
+    {
+        var a = GetAccessor(ctx, accIdx);
+        var res = new Matrix4x4[a.Count];
+        if (a.ComponentType != 5126) // FLOAT
+            return res;
+
+        int stride = a.ByteStride > 0 ? a.ByteStride : 64;
+        for (int i = 0; i < a.Count; i++)
+        {
+            int pos = a.BaseOffset + i * stride;
+            res[i] = new Matrix4x4(
+                BitConverter.ToSingle(a.Buffer, pos),
+                BitConverter.ToSingle(a.Buffer, pos + 4),
+                BitConverter.ToSingle(a.Buffer, pos + 8),
+                BitConverter.ToSingle(a.Buffer, pos + 12),
+                BitConverter.ToSingle(a.Buffer, pos + 16),
+                BitConverter.ToSingle(a.Buffer, pos + 20),
+                BitConverter.ToSingle(a.Buffer, pos + 24),
+                BitConverter.ToSingle(a.Buffer, pos + 28),
+                BitConverter.ToSingle(a.Buffer, pos + 32),
+                BitConverter.ToSingle(a.Buffer, pos + 36),
+                BitConverter.ToSingle(a.Buffer, pos + 40),
+                BitConverter.ToSingle(a.Buffer, pos + 44),
+                BitConverter.ToSingle(a.Buffer, pos + 48),
+                BitConverter.ToSingle(a.Buffer, pos + 52),
+                BitConverter.ToSingle(a.Buffer, pos + 56),
+                BitConverter.ToSingle(a.Buffer, pos + 60));
+        }
+
+        return res;
+    }
+
     private static Vector3 ReadVec3(JsonElement elem)
     {
         var e = elem.EnumerateArray();

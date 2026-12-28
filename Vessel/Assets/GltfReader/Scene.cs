@@ -88,6 +88,7 @@ public static partial class GltfReader
         bool hasChildren)
     {
         bool hasMesh = node.TryGetProperty("mesh", out var meshProp);
+        bool hasSkin = node.TryGetProperty("skin", out var skinProp);
         bool hasLight = TryGetNodeLightIndex(node, out int lightIdx) && lightIdx >= 0 && lightIdx < ctx.Lights.Count;
         int camIdx = GetInt(node, "camera", -1);
         bool hasCamera = camIdx >= 0 && camIdx < ctx.Cameras.Count;
@@ -106,7 +107,10 @@ public static partial class GltfReader
             {
                 var mesh = meshComponent.Value;
                 world.AddComponent(entity, mesh);
-                TryAddStaticBody(world, entity, nodeName, in mesh);
+                if (hasSkin)
+                    ctx.PendingSkins.Add((entity, skinProp.GetInt32()));
+                else
+                    TryAddStaticBody(world, entity, nodeName, in mesh);
             }
         }
 

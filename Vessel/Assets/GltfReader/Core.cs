@@ -18,12 +18,14 @@ public static partial class GltfReader
         public required List<JsonElement> Images { get; init; }
         public required List<int> TextureSources { get; init; }
         public required List<JsonElement> Meshes { get; init; }
+        public required List<JsonElement> Skins { get; init; }
         public required List<JsonElement> Nodes { get; init; }
         public required List<LightComponent> Lights { get; init; }
         public required List<CameraComponent> Cameras { get; init; }
         public Dictionary<int, CpuTexture> DecodedImages { get; } = new();
         public Dictionary<int, MaterialData> Materials { get; set; } = new();
         public Dictionary<int, Entity> NodeEntities { get; } = new();
+        public List<(Entity Entity, int SkinIndex)> PendingSkins { get; } = new();
         public HashSet<int> AnimatedNodes { get; init; } = new();
         public required GltfReaderPresets Presets { get; init; }
     }
@@ -46,6 +48,7 @@ public static partial class GltfReader
             Images = ReadElementList(root, "images"),
             TextureSources = ReadTextureSources(root),
             Meshes = ReadElementList(root, "meshes"),
+            Skins = ReadElementList(root, "skins"),
             Nodes = ReadElementList(root, "nodes"),
             Lights = ReadLights(root, BlenderLightIntensityScale),
             Cameras = ReadCameras(root),
@@ -80,6 +83,7 @@ public static partial class GltfReader
             }
         }
 
+        ReadSkins(world, ctx, rootEntity);
         ReadAnimations(world, ctx, root, rootEntity);
 
         return world;
