@@ -90,8 +90,7 @@ GltfReader.Presets.Prefabs.Add("flycam", [
 
 // Load Map
 string map = Path.Combine(entryPointDir, "Resources", "map_sponza_with_presets.glb");
-HotReloader.WatchFor(map, 
-    onReload: (path) => Game.CurrentWorld = GltfReader.Load(path)
-    );
+HotReloader.WatchFor(map, onReload: 
+    (path) => Game.CurrentWorld = GltfReader.Load(path));
 
 Game.Run();

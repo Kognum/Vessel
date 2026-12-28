@@ -36,13 +36,11 @@ GltfReader.Presets.Environments.Add("default", new Environment
 // Load Map
 GraphicsServer.TextureFiltering = SDL.GPUFilter.Nearest;
 string map = Path.Combine(entryPointDir, "Resources", "map_dance.glb");
-HotReloader.WatchFor(map, 
-    onReload: (path) => Game.CurrentWorld = GltfReader.Load(path));
+HotReloader.WatchFor(map, onReload: 
+    (path) => Game.CurrentWorld = GltfReader.Load(path));
 
 // Setup
-Game.CurrentWorld.AddSystem(at: CallbackType.Startup, (world) =>
-{
-    // world.GetComponent<AnimationPlayerComponent>("Empty/AnimationPlayer").Speed = 0.25f;
+Game.CurrentWorld.AddSystem(at: CallbackType.Startup, (world) => {
     // world.GetComponent<AnimationPlayerComponent>("Empty/AnimationPlayer").Play("EmptyAction");
     world.GetComponent<AnimationPlayerComponent>("Point/AnimationPlayer").Play("PointAction");
     world.GetComponent<AnimationPlayerComponent>("Point.001/AnimationPlayer").Play("Point.001Action");

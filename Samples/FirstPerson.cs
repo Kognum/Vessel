@@ -20,6 +20,7 @@ using SDL3;
 using Vessel;
 using Vessel.Assets;
 using Vessel.Components;
+using Vessel.Core;
 using Vessel.Helper;
 using Vessel.Servers;
 using Vessel.Servers.Graphics;
@@ -39,92 +40,97 @@ const float crouchHeight = 1.6f;
 
 // Setup Environment
 string skybox = Path.Combine(entryPointDir, "Resources", "skybox_day.exr");
-GltfReader.Presets.Environments.Add("default", new Environment
+var environment = new Environment
 {
     BackgroundTexture = ExrReader.Load(skybox),
     AmbientLightSource = AmbientLightSource.Sky,
-});
+};
+GltfReader.Presets.Environments.Add("default", environment);
+
 
 // Setup Character Controller
-GltfReader.Presets.Prefabs.Add("firstperson", [
-    new TransformComponent(),
-    new KinematicBodyComponent
-    {
-        Shape = new CapsuleShape(standingRadius, standingHeight, CapsuleOrigin.Bottom),
-    },
-    new ScriptComponent
-    {
-        OnSceneEnter = (world, self) =>
+var prefab = new World();
+prefab.AddEntity(
+    called: "firstperson",
+    withComponents: [
+        new TransformComponent(),
+        new KinematicBodyComponent
         {
-            Input.MouseCaptured = true;
-
-            Input.AddAction("forward", Input.Binding.WithKey(SDL.Keycode.W));
-            Input.AddAction("backward", Input.Binding.WithKey(SDL.Keycode.S));
-            Input.AddAction("strafe_left", Input.Binding.WithKey(SDL.Keycode.A));
-            Input.AddAction("strafe_right", Input.Binding.WithKey(SDL.Keycode.D));
-            Input.AddAction("sprint", Input.Binding.WithKey(SDL.Keycode.LShift));
-            Input.AddAction("jump", Input.Binding.WithKey(SDL.Keycode.Space));
-            Input.AddAction("crouch", Input.Binding.WithKey(SDL.Keycode.LCtrl));
-
-            world.AddEntity(
-                called: "head",
-                asChildOf: self,
-                withComponents: [
-                    new TransformComponent { Position = new Vector3(0f, standingHeight, 0f) },
-                    new CameraComponent(),
-                    ]);
+            Shape = new CapsuleShape(standingRadius, standingHeight, CapsuleOrigin.Bottom),
         },
-        OnPhysicsUpdate = (world, self, dt) =>
+        new ScriptComponent
         {
-            if (Input.IsKeyJustPressed(SDL.Keycode.Escape))
-                Game.Quit();
-            
-            if (!Input.MouseCaptured)
-                return;
-            
-            ref var headTransform = ref world.GetComponent<TransformComponent>(of: "head");
-            ref var physicsBody = ref world.GetComponent<KinematicBodyComponent>(of: self);
+            OnSceneEnter = (world, self) =>
+            {
+                Input.MouseCaptured = true;
 
-            headTransform.RotationDegrees.Y -= Input.MouseDelta.X * mouseSensitivity;
-            headTransform.RotationDegrees.X = Math.Clamp(headTransform.RotationDegrees.X + Input.MouseDelta.Y * mouseSensitivity, -80f, 80f);
-            
-            var isCrouching = Input.IsActionPressed("crouch") && physicsBody.OnFloor;
-            float targetHeight = isCrouching ? crouchHeight : standingHeight;
-            physicsBody.Shape.Height = targetHeight;
-            headTransform.Position.Y = float.Lerp(headTransform.Position.Y, targetHeight, (float)dt*10f);
+                Input.AddAction("forward", Input.Binding.WithKey(SDL.Keycode.W));
+                Input.AddAction("backward", Input.Binding.WithKey(SDL.Keycode.S));
+                Input.AddAction("strafe_left", Input.Binding.WithKey(SDL.Keycode.A));
+                Input.AddAction("strafe_right", Input.Binding.WithKey(SDL.Keycode.D));
+                Input.AddAction("sprint", Input.Binding.WithKey(SDL.Keycode.LShift));
+                Input.AddAction("jump", Input.Binding.WithKey(SDL.Keycode.Space));
+                Input.AddAction("crouch", Input.Binding.WithKey(SDL.Keycode.LCtrl));
+            },
+            OnPhysicsUpdate = (world, self, dt) =>
+            {
+                if (Input.IsKeyJustPressed(SDL.Keycode.Escape))
+                    Game.Quit();
+                
+                if (!Input.MouseCaptured)
+                    return;
+                
+                ref var headTransform = ref world.GetComponent<TransformComponent>(of: "head");
+                ref var physicsBody = ref world.GetComponent<KinematicBodyComponent>(of: self);
 
-            var move = Input.GetVector("strafe_left", "strafe_right", "backward", "forward");
-            var isSprinting = Input.IsActionPressed("sprint") && move != Vector2.Zero;
-            float speed = isCrouching
-                ? walkSpeed * crouchMultiplier
-                : isSprinting
-                    ? walkSpeed * sprintMultiplier
-                    : walkSpeed;
-            
-            ref var camera = ref world.GetComponent<CameraComponent>(of: "head");
-            var cameraFov = isSprinting ? 70f : 60f;
-            camera.PerspectiveFov = float.Lerp(camera.PerspectiveFov, cameraFov, (float)dt * 10f);
+                headTransform.RotationDegrees.Y -= Input.MouseDelta.X * mouseSensitivity;
+                headTransform.RotationDegrees.X = Math.Clamp(headTransform.RotationDegrees.X + Input.MouseDelta.Y * mouseSensitivity, -80f, 80f);
+                
+                var isCrouching = Input.IsActionPressed("crouch") && physicsBody.OnFloor;
+                float targetHeight = isCrouching ? crouchHeight : standingHeight;
+                physicsBody.Shape.Height = targetHeight;
+                headTransform.Position.Y = float.Lerp(headTransform.Position.Y, targetHeight, (float)dt*10f);
 
-            var desiredDir = headTransform.HorizontalRight * move.X + headTransform.HorizontalForward * move.Y;
-            if (desiredDir.LengthSquared() > 1f) desiredDir = Vector3.Normalize(desiredDir);
+                var move = Input.GetVector("strafe_left", "strafe_right", "backward", "forward");
+                var isSprinting = Input.IsActionPressed("sprint") && move != Vector2.Zero;
+                float speed = isCrouching
+                    ? walkSpeed * crouchMultiplier
+                    : isSprinting
+                        ? walkSpeed * sprintMultiplier
+                        : walkSpeed;
+                
+                ref var camera = ref world.GetComponent<CameraComponent>(of: "head");
+                var cameraFov = isSprinting ? 70f : 60f;
+                camera.PerspectiveFov = float.Lerp(camera.PerspectiveFov, cameraFov, (float)dt * 10f);
 
-            physicsBody.Velocity.X = float.Lerp(physicsBody.Velocity.X, desiredDir.X * speed, (float)dt*10f);
-            physicsBody.Velocity.Z = float.Lerp(physicsBody.Velocity.Z, desiredDir.Z * speed, (float)dt*10f);
+                var desiredDir = headTransform.HorizontalRight * move.X + headTransform.HorizontalForward * move.Y;
+                if (desiredDir.LengthSquared() > 1f) desiredDir = Vector3.Normalize(desiredDir);
 
-            if (physicsBody.OnFloor)
-                physicsBody.Velocity.Y = Input.IsActionJustPressed("jump") ? jumpSpeed : 0f;
-            else
-                physicsBody.Velocity.Y += PhysicsServer.Gravity * (float)dt;
-        }
-    }
-]);
+                physicsBody.Velocity.X = float.Lerp(physicsBody.Velocity.X, desiredDir.X * speed, (float)dt*10f);
+                physicsBody.Velocity.Z = float.Lerp(physicsBody.Velocity.Z, desiredDir.Z * speed, (float)dt*10f);
+
+                if (physicsBody.OnFloor)
+                    physicsBody.Velocity.Y = Input.IsActionJustPressed("jump") ? jumpSpeed : 0f;
+                else
+                    physicsBody.Velocity.Y += PhysicsServer.Gravity * (float)dt;
+            }
+        }], 
+    withChildren: [
+        prefab.AddEntity(
+            called: "head",
+            withComponents: [
+                new TransformComponent { Position = new Vector3(0f, standingHeight, 0f) },
+                new CameraComponent(),
+                ]
+            )
+        ]
+    );
+GltfReader.Presets.Prefabs.Add("firstperson", prefab);
 
 // Load Map
 GraphicsServer.TextureFiltering = SDL.GPUFilter.Nearest;
-
 string map = Path.Combine(entryPointDir, "Resources", "map_de_dust2.glb");
-HotReloader.WatchFor(map, 
-    onReload: (path) => Game.CurrentWorld = GltfReader.Load(path)
-    );
+HotReloader.WatchFor(map, onReload: 
+    (path) => Game.CurrentWorld = GltfReader.Load(path));
 
 Game.Run();
