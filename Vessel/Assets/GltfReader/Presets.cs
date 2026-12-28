@@ -2,6 +2,7 @@ using System.Text.Json;
 using Vessel.Components;
 using Vessel.Core;
 using Vessel.Helper;
+using Vessel.Servers.Audio;
 using Environment = Vessel.Servers.Graphics.Environment;
 
 namespace Vessel.Assets;
@@ -40,12 +41,14 @@ public class GltfReaderPresets
     public PrefabCollection Prefabs { get; } = new();
     public Dictionary<string, ScriptComponent> Scripts { get; } = new();
     public Dictionary<string, Environment> Environments { get; } = new();
+    public Dictionary<string, AudioClip> AudioClips { get; } = new();
 
     public void Clear()
     {
         Prefabs.Clear();
         Scripts.Clear();
         Environments.Clear();
+        AudioClips.Clear();
     }
 }
 
@@ -61,7 +64,7 @@ public static partial class GltfReader
         if (!element.TryGetProperty("extras", out var extras) || extras.ValueKind != JsonValueKind.Object)
             return;
 
-        if (entity.HasValue && extras.TryGetProperty("scripts", out var scriptProp) && scriptProp.ValueKind == JsonValueKind.String)
+        if (entity.HasValue && extras.TryGetProperty("script", out var scriptProp) && scriptProp.ValueKind == JsonValueKind.String)
         {
             string scriptKey = scriptProp.GetString() ?? "";
             if (presets.Scripts.TryGetValue(scriptKey, out var script))
@@ -77,6 +80,24 @@ public static partial class GltfReader
                 world.Environment = env;
             else
                 Log.Warning($"GltfReader: Environment '{envKey}' was not found.");
+        }
+
+        if (entity.HasValue && extras.TryGetProperty("play", out var playProp) && playProp.ValueKind == JsonValueKind.String)
+        {
+            string clipKey = playProp.GetString() ?? "";
+            if (presets.AudioClips.TryGetValue(clipKey, out var clip))
+                world.AddComponent(entity.Value, new AudioPlayerComponent { Stream = clip, Autoplay = true, Loop = true });
+            else
+                Log.Warning($"GltfReader: AudioClip '{clipKey}' was not found.");
+        }
+
+        if (entity.HasValue && extras.TryGetProperty("play_local", out var playLocalProp) && playLocalProp.ValueKind == JsonValueKind.String)
+        {
+            string clipKey = playLocalProp.GetString() ?? "";
+            if (presets.AudioClips.TryGetValue(clipKey, out var clip))
+                world.AddComponent(entity.Value, new SpatialAudioPlayerComponent { Stream = clip, Autoplay = true, Loop = true });
+            else
+                Log.Warning($"GltfReader: AudioClip '{clipKey}' was not found.");
         }
     }
 

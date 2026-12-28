@@ -12,7 +12,7 @@
 //   ::::    :: :::: :::: ::  :::: ::   :: ::::  :: ::::
 //    :     : :: ::  :: : :   :: : :   : :: ::  : :: : : (SAMPLE)
 //
-// First Person
+// Party
 // DESC.: Showcase of animations and audio inside vessel
 
 using SDL3;
@@ -33,9 +33,12 @@ GltfReader.Presets.Environments.Add("default", new Environment
     AmbientLightSource = AmbientLightSource.Color,
 });
 
+string music = Path.Combine(entryPointDir, "Resources", "audio_party.ogg");
+GltfReader.Presets.AudioClips.Add("party", OggReader.Load(music));
+
 // Load Map
 GraphicsServer.TextureFiltering = SDL.GPUFilter.Nearest;
-string map = Path.Combine(entryPointDir, "Resources", "map_dance.glb");
+string map = Path.Combine(entryPointDir, "Resources", "map_party.glb");
 HotReloader.WatchFor(map, onReload: 
     (path) => Game.CurrentWorld = GltfReader.Load(path));
 
