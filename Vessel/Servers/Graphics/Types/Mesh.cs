@@ -14,11 +14,22 @@ public struct MeshVertex(Vector3 position, Vector3 normal, Vector2 uv)
     public Vector2 UV = uv;
 }
 
+[StructLayout(LayoutKind.Sequential, Pack = 4)]
+public struct SkinVertex(uint j0, uint j1, uint j2, uint j3, Vector4 weights)
+{
+    public uint J0 = j0;
+    public uint J1 = j1;
+    public uint J2 = j2;
+    public uint J3 = j3;
+    public Vector4 Weights = weights;
+}
+
 public class CpuMesh
 {
     public string Name = "";
     
     public MeshVertex[] Vertices = Array.Empty<MeshVertex>();
+    public SkinVertex[]? SkinVertices = null;
     public uint[] Indices = Array.Empty<uint>();
     
     public struct SubMeshGroup
@@ -34,17 +45,48 @@ public class GpuMesh : IDisposable
 {
     public GpuBuffer<MeshVertex> VertexBuffer { get; }
     public GpuBuffer<uint> IndexBuffer { get; }
+    public GpuBuffer<MeshVertex>? BindPoseVertexBuffer { get; }
+    public GpuBuffer<SkinVertex>? SkinWeightBuffer { get; }
+    public int VertexCount { get; }
     public int IndexCount { get; }
+    public bool IsSkinned => BindPoseVertexBuffer != null && SkinWeightBuffer != null;
 
     public GpuMesh(GraphicsContext ctx, CpuMesh mesh)
     {
-        VertexBuffer = new GpuBuffer<MeshVertex>(ctx, mesh.Vertices, SDL3.SDL.GPUBufferUsageFlags.Vertex, $"{mesh.Name}_VB");
-        IndexBuffer = new GpuBuffer<uint>(ctx, mesh.Indices, SDL3.SDL.GPUBufferUsageFlags.Index, $"{mesh.Name}_IB");
+        VertexCount = mesh.Vertices.Length;
         IndexCount = mesh.Indices.Length;
+        bool isSkinned = mesh.SkinVertices != null &&
+                         mesh.SkinVertices.Length == mesh.Vertices.Length &&
+                         mesh.Vertices.Length > 0;
+
+        var vbUsage = isSkinned
+            ? SDL.GPUBufferUsageFlags.Vertex | SDL.GPUBufferUsageFlags.ComputeStorageWrite
+            : SDL.GPUBufferUsageFlags.Vertex;
+
+        VertexBuffer = new GpuBuffer<MeshVertex>(ctx, mesh.Vertices, vbUsage, $"{mesh.Name}_VB");
+        try
+        {
+            IndexBuffer = new GpuBuffer<uint>(ctx, mesh.Indices, SDL.GPUBufferUsageFlags.Index, $"{mesh.Name}_IB");
+            if (isSkinned)
+            {
+                BindPoseVertexBuffer = new GpuBuffer<MeshVertex>(ctx, mesh.Vertices, SDL.GPUBufferUsageFlags.ComputeStorageRead, $"{mesh.Name}_BindPoseVB");
+                SkinWeightBuffer = new GpuBuffer<SkinVertex>(ctx, mesh.SkinVertices!, SDL.GPUBufferUsageFlags.ComputeStorageRead, $"{mesh.Name}_SkinWeights");
+            }
+        }
+        catch
+        {
+            SkinWeightBuffer?.Dispose();
+            BindPoseVertexBuffer?.Dispose();
+            IndexBuffer?.Dispose();
+            VertexBuffer.Dispose();
+            throw;
+        }
     }
 
     public void Dispose()
     {
+        SkinWeightBuffer?.Dispose();
+        BindPoseVertexBuffer?.Dispose();
         VertexBuffer.Dispose();
         IndexBuffer.Dispose();
     }

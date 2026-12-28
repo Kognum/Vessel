@@ -139,6 +139,7 @@ public static partial class GraphicsServer
         _worldMatrixVisiting.Clear();
         ClearShadowMeshBounds();
         DisposeGiWorldResources();
+        ResetSkinningWorldState();
     }
 
     private static readonly Dictionary<Entity, Matrix4x4> _worldMatrixCache = new();
@@ -159,6 +160,8 @@ public static partial class GraphicsServer
             Entity entity = meshPool.DenseToEntity[i];
             meshPool.Dense[i].WorldMatrix = ComputeEntityWorldMatrix(world, entity);
         }
+
+        PrepareSkinningFrame(world);
     }
 
     private static Matrix4x4 ComputeEntityWorldMatrix(World world, Entity entity) =>

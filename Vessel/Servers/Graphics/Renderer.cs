@@ -138,6 +138,7 @@ public static partial class GraphicsServer
             vertexUniforms: 0u, fragmentSamplers: 1u, fragmentUniforms: 1u);
 
         InitializeShadows();
+        InitializeSkinning();
         InitializeContactShadows();
         InitializeGi();
         InitializeAntiAliasing(swapchainFormat);
@@ -186,6 +187,7 @@ public static partial class GraphicsServer
         _flatNormal = null!;
 
         ShutdownShadows();
+        CleanupSkinning();
         CleanupContactShadows();
         CleanupGi();
         CleanupAntiAliasing();
@@ -334,6 +336,7 @@ public static partial class GraphicsServer
         frame.Lighting.LightCount = lightCount;
         frame.Lighting.CsmEnabled = frame.CsmEnabled ? 1u : 0u;
 
+        ExecuteSkinning(in frame);
         ExecuteDirectionalShadows(in frame);
         ExecuteSpotShadows(in frame);
         

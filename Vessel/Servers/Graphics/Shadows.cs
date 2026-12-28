@@ -58,6 +58,23 @@ public static partial class GraphicsServer
     private static void ClearShadowMeshBounds() => _meshBounds.Clear();
     private static void RemoveShadowMeshBounds(CpuMesh mesh) => _meshBounds.Remove(mesh);
 
+    private static (Vector3 Min, Vector3 Max) GetOrComputeMeshBounds(CpuMesh mesh)
+    {
+        if (!_meshBounds.TryGetValue(mesh, out var bounds))
+        {
+            Vector3 minimum = new(float.PositiveInfinity), maximum = new(float.NegativeInfinity);
+            foreach (var vertex in mesh.Vertices)
+            {
+                minimum = Vector3.Min(minimum, vertex.Position);
+                maximum = Vector3.Max(maximum, vertex.Position);
+            }
+            bounds = float.IsFinite(minimum.X) ? (minimum, maximum) : (Vector3.Zero, Vector3.Zero);
+            _meshBounds[mesh] = bounds;
+        }
+
+        return bounds;
+    }
+
     private static (float Near, float Far) CalculateCasterDepth(Matrix4x4 lightView)
     {
         float minZ = float.PositiveInfinity, maxZ = float.NegativeInfinity;
@@ -69,19 +86,19 @@ public static partial class GraphicsServer
             if (!instance.Visible || !instance.CastShadow || instance.Mesh.Vertices.Length == 0)
                 continue;
 
-            if (!_meshBounds.TryGetValue(instance.Mesh, out var bounds))
+            (Vector3 Min, Vector3 Max) bounds;
+            Matrix4x4 transform;
+            if (_skinnedWorldBounds.TryGetValue(pool.DenseToEntity[m], out var skinBounds))
             {
-                Vector3 minimum = new(float.PositiveInfinity), maximum = new(float.NegativeInfinity);
-                foreach (var vertex in instance.Mesh.Vertices)
-                {
-                    minimum = Vector3.Min(minimum, vertex.Position);
-                    maximum = Vector3.Max(maximum, vertex.Position);
-                }
-                bounds = (minimum, maximum);
-                _meshBounds[instance.Mesh] = bounds;
+                bounds = skinBounds;
+                transform = lightView;
+            }
+            else
+            {
+                bounds = GetOrComputeMeshBounds(instance.Mesh);
+                transform = instance.WorldMatrix * lightView;
             }
 
-            var transform = instance.WorldMatrix * lightView;
             for (int i = 0; i < 8; i++)
             {
                 Vector3 corner = new(

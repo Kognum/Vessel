@@ -141,6 +141,10 @@ public class ComponentPool<T> : IComponentPool
                 anim.InvalidateCache();
                 copy = (T)(object)anim;
                 break;
+            case SkinComponent skin:
+                skin.InvalidateCache();
+                copy = (T)(object)skin;
+                break;
         }
 
         ((ComponentPool<T>)destination).AddComponent(in copy, target);

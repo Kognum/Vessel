@@ -324,7 +324,7 @@ internal sealed class GiSceneBvh : IDisposable
         for (int i = 0; i < pool.Count; i++)
         {
             ref readonly var instance = ref pool.Dense[i];
-            if (!instance.Visible || instance.Mesh.Vertices.Length == 0 || instance.Mesh.Indices.Length == 0)
+            if (!instance.Visible || instance.Mesh.Vertices.Length == 0 || instance.Mesh.Indices.Length == 0 || instance.Mesh.SkinVertices != null)
                 continue;
 
             visibleCount++;
@@ -387,7 +387,7 @@ internal sealed class GiSceneBvh : IDisposable
         for (int m = 0; m < pool.Count; m++)
         {
             ref readonly var instance = ref pool.Dense[m];
-            if (!instance.Visible || instance.Mesh.Vertices.Length == 0 || instance.Mesh.Indices.Length == 0)
+            if (!instance.Visible || instance.Mesh.Vertices.Length == 0 || instance.Mesh.Indices.Length == 0 || instance.Mesh.SkinVertices != null)
                 continue;
 
             var mesh = instance.Mesh;
