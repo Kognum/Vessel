@@ -1,5 +1,3 @@
-#if DEBUG
-
 using ImGuiNET;
 
 namespace Vessel.Helper;
@@ -17,5 +15,3 @@ public static unsafe partial class Inspector
         DrawMonitor(io);
     }
 }
-
-#endif

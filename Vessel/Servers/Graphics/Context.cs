@@ -1,7 +1,7 @@
 using SDL3;
 using Vessel.Helper;
 
-namespace Vessel.Servers.Graphics;
+namespace Vessel.Servers;
 
 public class GraphicsContext : IDisposable
 {

@@ -1,12 +1,28 @@
 using System.Numerics;
 using Vessel.Components;
 using Vessel.Core;
+using Vessel.Servers.Animation;
 
 namespace Vessel.Servers;
 
 public static partial class AnimationServer
 {
-    internal static void Step(double deltaTime)
+    internal static void Cleanup()
+    {
+        var pool = Game.CurrentWorld.GetPool<AnimationPlayerComponent>();
+        for (int i = 0; i < pool.Count; i++)
+            pool.Dense[i].InvalidateCache();
+    }
+
+    internal static void ResetAnimationResources(ref AnimationPlayerComponent player)
+    {
+        player.Clips = new Dictionary<string, AnimationClip>(player.Clips);
+        player.InvalidateCache();
+    }
+    internal static void DisposeAnimationResources(ref AnimationPlayerComponent player) => player.InvalidateCache();
+    internal static void DisposeWorldResources() => Cleanup();
+
+    internal static void Update(double deltaTime)
     {
         var world = Game.CurrentWorld;
         var pool = world.GetPool<AnimationPlayerComponent>();

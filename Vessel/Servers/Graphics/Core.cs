@@ -2,7 +2,6 @@ using System.Numerics;
 using SDL3;
 using Vessel.Components;
 using Vessel.Core;
-using Vessel.Servers.Graphics;
 
 namespace Vessel.Servers;
 

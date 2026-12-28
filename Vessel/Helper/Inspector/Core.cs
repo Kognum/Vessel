@@ -1,7 +1,5 @@
 // Mostly copy & pasted from: https://github.com/ocornut/imgui/blob/master/examples/example_sdl3_sdlgpu3/main.cpp
 
-#if DEBUG
-
 using System.Numerics;
 using ImGuiNET;
 using SDL3;
@@ -208,7 +206,7 @@ public static unsafe partial class Inspector
         {
             if (e.Key.Mod == SDL.Keymod.LShift)
             {
-                Input.MouseCaptured = !Input.MouseCaptured;
+                InputServer.MouseCaptured = !InputServer.MouseCaptured;
             }
             else
             {
@@ -617,4 +615,3 @@ public static unsafe partial class Inspector
         }
     }
 }
-#endif

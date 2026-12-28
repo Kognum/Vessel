@@ -34,12 +34,32 @@ public static unsafe partial class PhysicsServer
                 b3DestroyMesh((b3MeshData*)body.MeshDataPtr);
         }
 
+        void ResetPool<T>() where T : struct, IPhysicsComponent
+        {
+            var pool = Game.CurrentWorld.GetPool<T>();
+            for (int i = 0; i < pool.Count; i++)
+                pool.Dense[i].ResetResources();
+        }
+        
         ResetPool<StaticBodyComponent>();
         ResetPool<KinematicBodyComponent>();
         ResetPool<DynamicBodyComponent>();
         ResetPool<TriggeringAreaComponent>();
     }
+    
+    internal static void ResetBodyResources(ref IPhysicsComponent component) =>
+        component.ResetResources();
+    internal static void DisposeBodyResources(ref IPhysicsComponent component)
+    {
+        if (b3Body_IsValid(component.BodyId))
+            b3DestroyBody(component.BodyId);
 
+        if (component is StaticBodyComponent { MeshDataPtr: not 0 } staticBody)
+            b3DestroyMesh((b3MeshData*)staticBody.MeshDataPtr);
+
+        component.ResetResources();
+    }
+    
     internal static void DisposeWorldResources()
     {
         bool wasValid = b3World_IsValid(WorldId);
@@ -48,7 +68,7 @@ public static unsafe partial class PhysicsServer
             Initialize();
     }
 
-    internal static void Step(double deltaTime)
+    internal static void Update(double deltaTime)
     {
         if (!b3World_IsValid(WorldId)) return;
 
@@ -59,12 +79,12 @@ public static unsafe partial class PhysicsServer
 
         b3World_Step(WorldId, (float)deltaTime, Game.MaxPhysicsUpdateSubsteps);
 
-        ProcessBodyEvents();
-        ProcessSensorEvents();
-        ProcessRayCasts();
+        UpdateBodyEvents();
+        UpdateSensorEvents();
+        UpdateRayCasts();
     }
 
-    private static void ProcessBodyEvents()
+    private static void UpdateBodyEvents()
     {
         b3BodyEvents events = b3World_GetBodyEvents(WorldId);
         for (int i = 0; i < events.moveCount; i++)
@@ -92,7 +112,7 @@ public static unsafe partial class PhysicsServer
             }
         }
     }
-    private static void ProcessSensorEvents()
+    private static void UpdateSensorEvents()
     {
         void Dispatch(b3ShapeId sensorShapeId, b3ShapeId visitorShapeId, bool entered)
         {

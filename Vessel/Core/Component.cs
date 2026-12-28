@@ -137,8 +137,7 @@ public class ComponentPool<T> : IComponentPool
                 copy = (T)physics;
                 break;
             case AnimationPlayerComponent anim:
-                anim.Clips = new Dictionary<string, AnimationClip>(anim.Clips);
-                anim.InvalidateCache();
+                AnimationServer.ResetAnimationResources(ref anim);
                 copy = (T)(object)anim;
                 break;
             case SkinComponent skin:
@@ -183,6 +182,9 @@ public class ComponentPool<T> : IComponentPool
                 break;
             case IPhysicsComponent physics:
                 PhysicsServer.DisposeBodyResources(ref physics);
+                break;
+            case AnimationPlayerComponent anim:
+                AnimationServer.DisposeAnimationResources(ref anim);
                 break;
             case ScriptComponent removedScript:
                 if (_world.IsReady)

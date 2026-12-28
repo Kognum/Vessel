@@ -10,11 +10,29 @@ namespace Vessel;
 
 public static partial class Game
 {
+    public static World CurrentWorld
+    {
+        get;
+        set
+        {
+            DeinitializeWorldScripts();
+            if (_engineReady && field != value)
+            {
+                GraphicsServer.DisposeWorldResources();
+                PhysicsServer.DisposeWorldResources();
+                AnimationServer.DisposeWorldResources();
+            }
+            field = value;
+            if (_engineReady) CurrentWorld.RunSystems(CallbackType.Startup);
+            InitializeWorldScripts();
+        }
+    } = new ();
+    
     private static void Initialize()
     {
         _prevElapsedTime = SDL.GetTicks() / 1000.0d; // avoids physics going crazy if engine takes too long loading stuff while in the first frame
         
-        Input.Initialize(Window);
+        InputServer.Initialize(Window);
         GraphicsServer.Initialize(Window);
         PhysicsServer.Initialize();
 #if DEBUG
@@ -33,27 +51,26 @@ public static partial class Game
 #if DEBUG
         Inspector.Cleanup();
 #endif
+        AnimationServer.Cleanup();
         GraphicsServer.Cleanup();
         PhysicsServer.Cleanup();
-        Input.Cleanup();
+        InputServer.Cleanup();
     }
 
     private static void Step()
     {
-        Input.Reset();
+        InputServer.Step();
 #if DEBUG
-        HotReloader.Check();
+        HotReloader.Step();
 #endif
     }
+    
     static void Event(SDL.Event e)
     {
-        if ((SDL.EventType)e.Type == SDL.EventType.Quit)
-            Game.Quit();
-
 #if DEBUG
         Inspector.ProcessEvent(e);
 #endif
-        Input.Update(e);
+        InputServer.ProcessEvent(e);
         CurrentWorld.RunSystems(CallbackType.Input);
     }
 
@@ -76,17 +93,23 @@ public static partial class Game
 
         CurrentWorld.RunSystems(CallbackType.Update);
         UpdateWorldScripts(deltaTime);
-        if (!CurrentWorld.IsPaused) AnimationServer.Step(deltaTime);
-        UpdatePhysics(deltaTime, out double physicsAlpha);
-        UpdateAudio(deltaTime);
-        UpdateRendering(deltaTime, physicsAlpha);
+        UpdateAnimations(deltaTime);
+        UpdatePhysics(deltaTime);
+        UpdateAudio();
+        UpdateRendering();
 
         PaceFrame(elapsedTime);
+    }
+
+    private static void UpdateAnimations(double deltaTime)
+    {
+        if (!CurrentWorld.IsPaused) 
+            AnimationServer.Update(deltaTime);
     }
     
     private static double _physicsDeltaTimeAccumulator = 0d;
     internal const int MaxPhysicsUpdateSubsteps = 4;
-    private static void UpdatePhysics(double deltaTime, out double physicsAlpha)
+    private static void UpdatePhysics(double deltaTime)
     {
         double physicsDeltaTime = 1d / Game.TargetPhysicsFps;
         CurrentWorld.PhysicsDeltaTime = physicsDeltaTime;
@@ -97,7 +120,8 @@ public static partial class Game
         {
             PhysicsUpdateWorldScripts(physicsDeltaTime);
             CurrentWorld.RunSystems(CallbackType.PhysicsUpdate);
-            if (!CurrentWorld.IsPaused) PhysicsServer.Step(physicsDeltaTime);
+            if (!CurrentWorld.IsPaused) 
+                PhysicsServer.Update(physicsDeltaTime);
 
             _physicsDeltaTimeAccumulator -= physicsDeltaTime;
             steps++;
@@ -105,16 +129,14 @@ public static partial class Game
         
         if (steps == MaxPhysicsUpdateSubsteps && _physicsDeltaTimeAccumulator >= physicsDeltaTime)
             _physicsDeltaTimeAccumulator = 0.0;
-
-        physicsAlpha = _physicsDeltaTimeAccumulator / physicsDeltaTime;
     }
     
-    private static void UpdateAudio(double deltaTime)
+    private static void UpdateAudio()
     {
         
     }
     
-    static void UpdateRendering(double deltaTime, double physicsAlpha)
+    static void UpdateRendering()
     {
         CurrentWorld.RunSystems(CallbackType.Draw);
         GraphicsServer.Draw();

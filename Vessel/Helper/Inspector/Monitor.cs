@@ -1,5 +1,3 @@
-#if DEBUG
-
 using System.Numerics;
 using ImGuiNET;
 
@@ -70,5 +68,3 @@ public static unsafe partial class Inspector
         ImGui.End();
     }
 }
-
-#endif

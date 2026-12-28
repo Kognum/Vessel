@@ -186,7 +186,7 @@ public static partial class GraphicsServer
         _flatNormal?.Dispose();
         _flatNormal = null!;
 
-        ShutdownShadows();
+        CleanupShadows();
         CleanupSkinning();
         CleanupContactShadows();
         CleanupGi();

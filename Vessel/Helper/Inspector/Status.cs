@@ -1,5 +1,3 @@
-#if DEBUG
-
 using System.Numerics;
 using System.Reflection;
 using ImGuiNET;
@@ -70,5 +68,3 @@ public static unsafe partial class Inspector
     private static readonly string AppVersion =
         Assembly.GetEntryAssembly()?.GetName().Version?.ToString(3) ?? "1.0.0";
 }
-
-#endif

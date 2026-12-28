@@ -32,7 +32,7 @@ public static partial class GraphicsServer
         _shadowPipeline = CreateShaderPipeline("shadow.vert", null, [], true);
     }
 
-    private static void ShutdownShadows()
+    private static void CleanupShadows()
     {
         if (_shadowPipeline != IntPtr.Zero)
         {

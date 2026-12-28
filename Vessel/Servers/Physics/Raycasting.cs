@@ -105,7 +105,7 @@ public static unsafe partial class PhysicsServer
         };
     }
 
-    private static void ProcessRayCasts()
+    private static void UpdateRayCasts()
     {
         var pool = Game.CurrentWorld.GetPool<RayCastingComponent>();
         if (pool.Count == 0)

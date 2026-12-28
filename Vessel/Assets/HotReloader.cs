@@ -35,7 +35,7 @@ public static class HotReloader
     public static void Cleanup() => _watchedPaths.Clear();
 
     private static long _lastPollTickMs;
-    internal static void Check()
+    internal static void Step()
     {
         if (_watchedPaths.Count == 0)
             return;

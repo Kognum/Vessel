@@ -1,5 +1,3 @@
-#if DEBUG
-
 using System.Numerics;
 using ImGuiNET;
 using SDL3;
@@ -155,5 +153,3 @@ public static unsafe partial class Inspector
         }
     }
 }
-
-#endif

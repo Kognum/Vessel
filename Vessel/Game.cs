@@ -16,23 +16,6 @@ public static partial class Game
     public static int TargetFps = 0;
     public static int TargetPhysicsFps = 60;
 
-    public static World CurrentWorld
-    {
-        get;
-        set
-        {
-            DeinitializeWorldScripts();
-            if (_engineReady && field != value)
-            {
-                GraphicsServer.DisposeWorldResources();
-                PhysicsServer.DisposeWorldResources();
-            }
-            field = value;
-            if (_engineReady) CurrentWorld.RunSystems(CallbackType.Startup);
-            InitializeWorldScripts();
-        }
-    } = new ();
-
     private static bool _engineReady = false;
     private static bool _shouldQuit = false;
     internal static IntPtr Window;
