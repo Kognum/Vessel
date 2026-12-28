@@ -40,6 +40,14 @@ public static unsafe partial class PhysicsServer
         ResetPool<TriggeringAreaComponent>();
     }
 
+    internal static void DisposeWorldResources()
+    {
+        bool wasValid = b3World_IsValid(WorldId);
+        Cleanup();
+        if (wasValid)
+            Initialize();
+    }
+
     internal static void Step(double deltaTime)
     {
         if (!b3World_IsValid(WorldId)) return;

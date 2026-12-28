@@ -56,7 +56,7 @@ public static partial class GltfReader
 
     public static GltfReaderPresets Presets { get; } = new();
 
-    private static void ApplyExtras(World world, JsonElement element, Entity? entity = null)
+    private static void ApplyExtras(World world, JsonElement element, GltfReaderPresets presets, Entity? entity = null)
     {
         if (!element.TryGetProperty("extras", out var extras) || extras.ValueKind != JsonValueKind.Object)
             return;
@@ -64,7 +64,7 @@ public static partial class GltfReader
         if (entity.HasValue && extras.TryGetProperty("scripts", out var scriptProp) && scriptProp.ValueKind == JsonValueKind.String)
         {
             string scriptKey = scriptProp.GetString() ?? "";
-            if (Presets.Scripts.TryGetValue(scriptKey, out var script))
+            if (presets.Scripts.TryGetValue(scriptKey, out var script))
                 world.AddComponent(entity.Value, script);
             else
                 Log.Warning($"GltfReader: Script '{scriptKey}' was not found.");
@@ -73,7 +73,7 @@ public static partial class GltfReader
         if (extras.TryGetProperty("env", out var envProp) && envProp.ValueKind == JsonValueKind.String)
         {
             string envKey = envProp.GetString() ?? "";
-            if (Presets.Environments.TryGetValue(envKey, out var env))
+            if (presets.Environments.TryGetValue(envKey, out var env))
                 world.Environment = env;
             else
                 Log.Warning($"GltfReader: Environment '{envKey}' was not found.");

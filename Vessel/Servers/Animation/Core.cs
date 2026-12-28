@@ -59,12 +59,13 @@ public static partial class AnimationServer
                 }
             }
 
-            Apply(world, owner, ref player);
+            Apply(owner, ref player);
         }
     }
 
-    public static void Apply(World world, Entity owner, ref AnimationPlayerComponent player)
+    public static void Apply(Entity owner, ref AnimationPlayerComponent player)
     {
+        var world = Game.CurrentWorld;
         if (string.IsNullOrEmpty(player.CurrentClip) || !player.Clips.TryGetValue(player.CurrentClip, out var clip))
             return;
 

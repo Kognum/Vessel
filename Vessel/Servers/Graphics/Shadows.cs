@@ -55,6 +55,9 @@ public static partial class GraphicsServer
         array: true, label: label
         );
 
+    private static void ClearShadowMeshBounds() => _meshBounds.Clear();
+    private static void RemoveShadowMeshBounds(CpuMesh mesh) => _meshBounds.Remove(mesh);
+
     private static (float Near, float Far) CalculateCasterDepth(Matrix4x4 lightView)
     {
         float minZ = float.PositiveInfinity, maxZ = float.NegativeInfinity;

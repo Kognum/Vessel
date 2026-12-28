@@ -48,7 +48,7 @@ public static partial class GraphicsServer
         }
 
         cameraEntity = 0;
-        
+        _fallbackCamera = new CameraComponent();
         return ref _fallbackCamera;
     }
     
@@ -83,6 +83,7 @@ public static partial class GraphicsServer
 
         mesh.GpuBuffers?.Dispose();
         mesh.GpuBuffers = null;
+        RemoveShadowMeshBounds(mesh.Mesh);
 
         for (int m = 0; m < mesh.Materials.Length; m++)
         {
@@ -97,14 +98,14 @@ public static partial class GraphicsServer
         }
     }
 
-    internal static void DisposeWorldResources(World world)
+    internal static void DisposeWorldResources()
     {
         if (Context == null!)
             return;
 
         SDL.WaitForGPUIdle(Context.Device);
 
-        var meshPool = world.GetPool<MeshComponent>();
+        var meshPool = Game.CurrentWorld.GetPool<MeshComponent>();
         for (int i = 0; i < meshPool.Count; i++)
         {
             ref var mesh = ref meshPool.Dense[i];
@@ -134,6 +135,9 @@ public static partial class GraphicsServer
         _gpuLutTexture = null;
         _cachedLutTexture = null;
 
+        _worldMatrixCache.Clear();
+        _worldMatrixVisiting.Clear();
+        ClearShadowMeshBounds();
         DisposeGiWorldResources();
     }
 
@@ -157,6 +161,9 @@ public static partial class GraphicsServer
         }
     }
 
+    private static Matrix4x4 ComputeEntityWorldMatrix(World world, Entity entity) =>
+        TransformComponent.GetWorldMatrix(world, entity, _worldMatrixCache, _worldMatrixVisiting);
+
     private static void ExtractWorldPose(in Matrix4x4 worldMatrix, out Vector3 position, out Vector3 forward, out Vector3 up)
     {
         position = worldMatrix.Translation;
@@ -172,9 +179,6 @@ public static partial class GraphicsServer
         forward = rawForward.LengthSquared() > 1e-8f ? Vector3.Normalize(rawForward) : Vector3.UnitZ;
         up = rawUp.LengthSquared() > 1e-8f ? Vector3.Normalize(rawUp) : Vector3.UnitY;
     }
-
-    private static Matrix4x4 ComputeEntityWorldMatrix(World world, Entity entity) =>
-        TransformComponent.GetWorldMatrix(world, entity, _worldMatrixCache, _worldMatrixVisiting);
     
     #endregion
     

@@ -25,9 +25,10 @@ public static partial class GltfReader
         public Dictionary<int, MaterialData> Materials { get; set; } = new();
         public Dictionary<int, Entity> NodeEntities { get; } = new();
         public HashSet<int> AnimatedNodes { get; init; } = new();
+        public required GltfReaderPresets Presets { get; init; }
     }
 
-    public static World Load(string fullPath)
+    public static World Load(string fullPath, GltfReaderPresets? presets = null)
     {
         var world = new World();
         string baseDir = Path.GetDirectoryName(fullPath) ?? "";
@@ -48,7 +49,8 @@ public static partial class GltfReader
             Nodes = ReadElementList(root, "nodes"),
             Lights = ReadLights(root, BlenderLightIntensityScale),
             Cameras = ReadCameras(root),
-            AnimatedNodes = CollectAnimatedNodes(root)
+            AnimatedNodes = CollectAnimatedNodes(root),
+            Presets = presets ?? Presets
         };
         ctx.Materials = ReadMaterials(ctx, root);
 
@@ -65,7 +67,7 @@ public static partial class GltfReader
             {
                 if (current == sceneIdx)
                 {
-                    ApplyExtras(world, scene);
+                    ApplyExtras(world, scene, ctx.Presets);
 
                     if (scene.TryGetProperty("nodes", out var rootNodes))
                     {

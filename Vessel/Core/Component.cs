@@ -97,13 +97,13 @@ public class ComponentPool<T> : IComponentPool
         {
             if (Dense[existingIndex] is ScriptComponent oldScript)
                 if (_world.IsReady)
-                    oldScript.OnSceneExit?.Invoke(to);
+                    oldScript.OnSceneExit?.Invoke(_world, to);
 
             Dense[existingIndex] = component;
             
             if (Dense[existingIndex] is ScriptComponent newScript)
                 if (_world.IsReady)
-                    newScript.OnSceneEnter?.Invoke(to);
+                    newScript.OnSceneEnter?.Invoke(_world, to);
             
             return;
         }
@@ -117,7 +117,7 @@ public class ComponentPool<T> : IComponentPool
         Count++;
 
         if (_world is { IsReady: true } && Dense[denseIndex] is ScriptComponent addedScript)
-            addedScript.OnSceneEnter?.Invoke(to);
+            addedScript.OnSceneEnter?.Invoke(_world, to);
     }
     public void AddBoxed(Entity to, object component) => AddComponent((T)component, to);
 
@@ -182,7 +182,7 @@ public class ComponentPool<T> : IComponentPool
                 break;
             case ScriptComponent removedScript:
                 if (_world.IsReady)
-                    removedScript.OnSceneExit?.Invoke(of);
+                    removedScript.OnSceneExit?.Invoke(_world, of);
                 break;
         }
 

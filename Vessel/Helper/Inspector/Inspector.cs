@@ -12,12 +12,20 @@ public static unsafe partial class Inspector
 {
     private static bool _showInspector = false;
     
+    private static World? _inspectedWorld;
     private static readonly HashSet<Entity> _openEntities = new();
     private static readonly List<Entity> _entitiesToClose = new();
     private static readonly HashSet<Entity> _visitedTreeEntities = new();
 
     private static void DrawInspector(ImGuiIOPtr io)
     {
+        if (!ReferenceEquals(_inspectedWorld, Game.CurrentWorld))
+        {
+            _openEntities.Clear();
+            _entitiesToClose.Clear();
+            _inspectedWorld = Game.CurrentWorld;
+        }
+
         DrawEntityWindows();
 
         if (!_showInspector) return;

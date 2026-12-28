@@ -1,3 +1,5 @@
+using Vessel.Core;
+
 namespace Vessel.Components;
 
 public enum ProcessMode
@@ -12,10 +14,10 @@ public struct ScriptComponent
 {
     public ProcessMode ProcessMode = ProcessMode.WhenPlaying;
     
-    public Action<Entity>? OnSceneEnter = null;
-    public Action<Entity>? OnSceneExit = null;
-    public Action<Entity, double>? OnUpdate = null;
-    public Action<Entity, double>? OnPhysicsUpdate = null;
+    public Action<World, Entity>? OnSceneEnter = null;
+    public Action<World, Entity>? OnSceneExit = null;
+    public Action<World, Entity, double>? OnUpdate = null;
+    public Action<World, Entity, double>? OnPhysicsUpdate = null;
 
     public ScriptComponent() { }
 }
