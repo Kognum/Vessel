@@ -140,6 +140,10 @@ public class ComponentPool<T> : IComponentPool
                 AnimationServer.ResetAnimationResources(ref anim);
                 copy = (T)(object)anim;
                 break;
+            case IAudioPlayerComponent audio:
+                AudioServer.ResetAudioResources(ref audio);
+                copy = (T)audio;
+                break;
             case SkinComponent skin:
                 skin.InvalidateCache();
                 copy = (T)(object)skin;
@@ -185,6 +189,9 @@ public class ComponentPool<T> : IComponentPool
                 break;
             case AnimationPlayerComponent anim:
                 AnimationServer.DisposeAnimationResources(ref anim);
+                break;
+            case IAudioPlayerComponent audio:
+                AudioServer.DisposeAudioResources(ref audio);
                 break;
             case ScriptComponent removedScript:
                 if (_world.IsReady)

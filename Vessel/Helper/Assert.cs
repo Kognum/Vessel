@@ -1,4 +1,5 @@
 using SDL3;
+using Vessel.FMOD;
 
 namespace Vessel.Helper;
 
@@ -19,4 +20,11 @@ public static class Assert
         (handle != IntPtr.Zero) ? 
             handle : 
             throw new InvalidOperationException(SDL.GetError());
+    
+    public static void FmodCondition(RESULT result)
+    {
+        if (result != RESULT.OK)
+            throw new InvalidOperationException(Error.String(result));
+    }
+        
 }

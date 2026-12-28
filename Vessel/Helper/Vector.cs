@@ -1,5 +1,6 @@
 using System.Numerics;
 using Box3D;
+using Vessel.FMOD;
 
 namespace Vessel.Helper;
 
@@ -19,6 +20,9 @@ public static class Vector
 
     public static b3Quat ToBox3DQuaternion(this Quaternion q) => new b3Quat { v = new b3Vec3 { x = q.X, y = q.Y, z = q.Z }, s = q.W };
     public static Quaternion ToNumericsQuaternion(this b3Quat q) => new Quaternion(q.v.x, q.v.y, q.v.z, q.s);
+
+    public static VECTOR ToFmodVector(this Vector3 v) => new VECTOR { x = v.X, y = v.Y, z = v.Z };
+    public static Vector3 ToNumericsVector3(this VECTOR v) => new Vector3(v.x, v.y, v.z);
 
     public static Quaternion EulerToQuaternion(this Vector3 radians) =>
         Quaternion.CreateFromYawPitchRoll(radians.Y, radians.X, radians.Z);
