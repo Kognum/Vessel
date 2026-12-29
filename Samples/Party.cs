@@ -13,7 +13,7 @@
 //    :     : :: ::  :: : :   :: : :   : :: ::  : :: : : (SAMPLE)
 //
 // Party
-// DESC.: Showcase of animations and audio inside vessel
+// DESC.: HL1 Scientist dancing to tune, showcase of animations and audio
 
 using SDL3;
 using Vessel;
