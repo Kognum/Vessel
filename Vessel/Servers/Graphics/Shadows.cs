@@ -23,7 +23,6 @@ public static partial class GraphicsServer
     private static readonly Matrix4x4[] _cascadeViewProj = new Matrix4x4[CascadeCount];
     private static readonly Matrix4x4[] _spotShadowMatrices = new Matrix4x4[MaxSpotShadows];
     private static Vector4 _cascadeSplits;
-    private static readonly Dictionary<CpuMesh, (Vector3 Min, Vector3 Max)> _meshBounds = new();
 
     private static void InitializeShadows(int directionalMapSize = DefaultDirectionalShadowMapSize)
     {
@@ -43,7 +42,6 @@ public static partial class GraphicsServer
         _directionalShadowMapArray = null!;
         _spotShadowMapArray?.Dispose();
         _spotShadowMapArray = null!;
-        _meshBounds.Clear();
     }
 
     private static GpuTexture CreateShadowMap(int size, int layers, string label) => new(
@@ -54,26 +52,6 @@ public static partial class GraphicsServer
         depthOrArrayLayers: layers,
         array: true, label: label
         );
-
-    private static void ClearShadowMeshBounds() => _meshBounds.Clear();
-    private static void RemoveShadowMeshBounds(CpuMesh mesh) => _meshBounds.Remove(mesh);
-
-    private static (Vector3 Min, Vector3 Max) GetOrComputeMeshBounds(CpuMesh mesh)
-    {
-        if (!_meshBounds.TryGetValue(mesh, out var bounds))
-        {
-            Vector3 minimum = new(float.PositiveInfinity), maximum = new(float.NegativeInfinity);
-            foreach (var vertex in mesh.Vertices)
-            {
-                minimum = Vector3.Min(minimum, vertex.Position);
-                maximum = Vector3.Max(maximum, vertex.Position);
-            }
-            bounds = float.IsFinite(minimum.X) ? (minimum, maximum) : (Vector3.Zero, Vector3.Zero);
-            _meshBounds[mesh] = bounds;
-        }
-
-        return bounds;
-    }
 
     private static bool HasShadowCastingSubmesh(in MeshComponent instance)
     {

@@ -2,6 +2,7 @@ using System.Numerics;
 using SDL3;
 using Vessel.Components;
 using Vessel.Core;
+using Vessel.Servers.Graphics;
 
 namespace Vessel.Servers;
 
@@ -82,8 +83,7 @@ public static partial class GraphicsServer
 
         mesh.GpuBuffers?.Dispose();
         mesh.GpuBuffers = null;
-        RemoveShadowMeshBounds(mesh.Mesh);
-        RemoveTransparentSubmeshCenters(mesh.Mesh);
+        RemoveMeshBounds(mesh.Mesh);
 
         for (int m = 0; m < mesh.Materials.Length; m++)
         {
@@ -137,14 +137,87 @@ public static partial class GraphicsServer
 
         _worldMatrixCache.Clear();
         _worldMatrixVisiting.Clear();
-        ClearShadowMeshBounds();
-        ClearTransparentSubmeshCenters();
+        ClearMeshBounds();
         DisposeGiWorldResources();
+        DisposeParticleWorldResources();
         ResetSkinningWorldState();
     }
 
+    private sealed class CachedMeshBounds
+    {
+        public bool HasBounds;
+        public (Vector3 Min, Vector3 Max) Bounds;
+        public Vector3[]? SubmeshCenters;
+    }
+
+    private static readonly Dictionary<CpuMesh, CachedMeshBounds> _meshBoundsCache = new();
     private static readonly Dictionary<Entity, Matrix4x4> _worldMatrixCache = new();
     private static readonly HashSet<Entity> _worldMatrixVisiting = new();
+
+    private static void ClearMeshBounds() => _meshBoundsCache.Clear();
+    private static void RemoveMeshBounds(CpuMesh mesh) => _meshBoundsCache.Remove(mesh);
+
+    private static (Vector3 Min, Vector3 Max) GetOrComputeMeshBounds(CpuMesh mesh)
+    {
+        if (!_meshBoundsCache.TryGetValue(mesh, out var entry))
+        {
+            entry = new CachedMeshBounds();
+            _meshBoundsCache[mesh] = entry;
+        }
+
+        if (!entry.HasBounds)
+        {
+            Vector3 minimum = new(float.PositiveInfinity), maximum = new(float.NegativeInfinity);
+            foreach (var vertex in mesh.Vertices)
+            {
+                minimum = Vector3.Min(minimum, vertex.Position);
+                maximum = Vector3.Max(maximum, vertex.Position);
+            }
+            entry.Bounds = float.IsFinite(minimum.X) ? (minimum, maximum) : (Vector3.Zero, Vector3.Zero);
+            entry.HasBounds = true;
+        }
+
+        return entry.Bounds;
+    }
+
+    private static Vector3[] GetOrComputeSubmeshCenters(CpuMesh mesh)
+    {
+        if (!_meshBoundsCache.TryGetValue(mesh, out var entry))
+        {
+            entry = new CachedMeshBounds();
+            _meshBoundsCache[mesh] = entry;
+        }
+
+        if (entry.SubmeshCenters != null && entry.SubmeshCenters.Length == mesh.Groups.Count)
+            return entry.SubmeshCenters;
+
+        var centers = new Vector3[mesh.Groups.Count];
+        var vertices = mesh.Vertices;
+        var indices = mesh.Indices;
+
+        for (int g = 0; g < mesh.Groups.Count; g++)
+        {
+            var group = mesh.Groups[g];
+            int end = Math.Min(indices.Length, group.StartIndex + group.IndexCount);
+            Vector3 minimum = new(float.PositiveInfinity), maximum = new(float.NegativeInfinity);
+
+            for (int k = group.StartIndex; k < end; k++)
+            {
+                uint idx = indices[k];
+                if (idx >= (uint)vertices.Length)
+                    continue;
+
+                Vector3 pos = vertices[idx].Position;
+                minimum = Vector3.Min(minimum, pos);
+                maximum = Vector3.Max(maximum, pos);
+            }
+
+            centers[g] = float.IsFinite(minimum.X) ? (minimum + maximum) * 0.5f : Vector3.Zero;
+        }
+
+        entry.SubmeshCenters = centers;
+        return centers;
+    }
 
     private static void UpdateWorldMatrices()
     {

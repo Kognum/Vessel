@@ -148,6 +148,10 @@ public class ComponentPool<T> : IComponentPool
                 UiServer.ResetPageResources(ref ui);
                 copy = (T)(object)ui;
                 break;
+            case ParticleEmitterComponent particle:
+                GraphicsServer.ResetParticleResources(ref particle);
+                copy = (T)(object)particle;
+                break;
             case SkinComponent skin:
                 skin.InvalidateCache();
                 copy = (T)(object)skin;
@@ -199,6 +203,9 @@ public class ComponentPool<T> : IComponentPool
                 break;
             case UiPageComponent ui:
                 UiServer.DisposePageResources(ref ui);
+                break;
+            case ParticleEmitterComponent particle:
+                GraphicsServer.DisposeParticleResources(ref particle);
                 break;
             case ScriptComponent removedScript:
                 if (_world.IsReady)

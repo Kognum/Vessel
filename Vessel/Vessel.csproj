@@ -19,6 +19,7 @@
         
         <ProjectReference Include="../Vessel.FMOD/Vessel.FMOD.csproj" />
         <ProjectReference Include="../Vessel.RmlUi/Vessel.RmlUi.csproj" />
+        <ProjectReference Include="../Vessel.Effekseer/Vessel.Effekseer.csproj" />
     </ItemGroup>
     <ItemGroup Condition="'$(Configuration)' == 'Debug'">
         <PackageReference Include="ImGui.NET" Version="1.91.6.1" />

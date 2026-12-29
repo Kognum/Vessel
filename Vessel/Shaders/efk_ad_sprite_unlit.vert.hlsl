@@ -1,0 +1,63 @@
+#include "efk_common.hlsl"
+
+cbuffer VS_ConstantBuffer : register(b0, space1)
+{
+    column_major float4x4 mCamera;
+    column_major float4x4 mCameraProj;
+    float4 mUVInversed;
+    float4 flipbookParameter1;
+    float4 flipbookParameter2;
+};
+
+struct VS_Input
+{
+    float3 Pos : TEXCOORD0;
+    float4 Color : TEXCOORD1;
+    float2 UV : TEXCOORD2;
+    float4 Alpha_Dist_UV : TEXCOORD3;
+    float2 BlendUV : TEXCOORD4;
+    float4 Blend_Alpha_Dist_UV : TEXCOORD5;
+    float FlipbookIndex : TEXCOORD6;
+    float AlphaThreshold : TEXCOORD7;
+};
+
+struct VS_Output
+{
+    float4 PosVS : SV_Position;
+    float4 Color : COLOR0;
+    float4 UV_Others : TEXCOORD0;
+    float3 WorldN : TEXCOORD1;
+    float4 Alpha_Dist_UV : TEXCOORD2;
+    float4 Blend_Alpha_Dist_UV : TEXCOORD3;
+    float4 Blend_FBNextIndex_UV : TEXCOORD4;
+};
+
+VS_Output main(VS_Input input)
+{
+    VS_Output output = (VS_Output)0;
+    float2 uv1 = input.UV;
+    uv1.y = mUVInversed.x + mUVInversed.y * uv1.y;
+    output.UV_Others.xy = uv1;
+    output.PosVS = mul(mCameraProj, float4(input.Pos, 1.0));
+    output.Color = input.Color;
+    output.WorldN = float3(0.0, 0.0, 1.0);
+
+    output.Alpha_Dist_UV = input.Alpha_Dist_UV;
+    output.Alpha_Dist_UV.y = mUVInversed.x + mUVInversed.y * input.Alpha_Dist_UV.y;
+    output.Alpha_Dist_UV.w = mUVInversed.x + mUVInversed.y * input.Alpha_Dist_UV.w;
+
+    output.Blend_FBNextIndex_UV.xy = input.BlendUV;
+    output.Blend_FBNextIndex_UV.y = mUVInversed.x + mUVInversed.y * input.BlendUV.y;
+
+    output.Blend_Alpha_Dist_UV = input.Blend_Alpha_Dist_UV;
+    output.Blend_Alpha_Dist_UV.y = mUVInversed.x + mUVInversed.y * input.Blend_Alpha_Dist_UV.y;
+    output.Blend_Alpha_Dist_UV.w = mUVInversed.x + mUVInversed.y * input.Blend_Alpha_Dist_UV.w;
+
+    float flipbookRate = 0.0;
+    float2 flipbookNextIndexUV = float2(0.0, 0.0);
+    ApplyFlipbookVS(flipbookRate, flipbookNextIndexUV, flipbookParameter1, flipbookParameter2, input.FlipbookIndex, output.UV_Others.xy, mUVInversed.xy);
+    output.Blend_FBNextIndex_UV.zw = flipbookNextIndexUV;
+    output.UV_Others.z = flipbookRate;
+    output.UV_Others.w = input.AlphaThreshold;
+    return output;
+}

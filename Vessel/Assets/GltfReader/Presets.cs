@@ -3,6 +3,7 @@ using Vessel.Components;
 using Vessel.Core;
 using Vessel.Helper;
 using Vessel.Servers.Audio;
+using Vessel.Servers.Graphics;
 using Environment = Vessel.Servers.Graphics.Environment;
 
 namespace Vessel.Assets;
@@ -42,6 +43,7 @@ public class GltfReaderPresets
     public Dictionary<string, ScriptComponent> Scripts { get; } = new();
     public Dictionary<string, Environment> Environments { get; } = new();
     public Dictionary<string, AudioClip> AudioClips { get; } = new();
+    public Dictionary<string, ParticleEffect> ParticleEffects { get; } = new();
 
     public void Clear()
     {
@@ -49,6 +51,7 @@ public class GltfReaderPresets
         Scripts.Clear();
         Environments.Clear();
         AudioClips.Clear();
+        ParticleEffects.Clear();
     }
 }
 
@@ -98,6 +101,15 @@ public static partial class GltfReader
                 world.AddComponent(entity.Value, new SpatialAudioPlayerComponent { Stream = clip, Autoplay = true, Loop = true });
             else
                 Log.Warning($"GltfReader: AudioClip '{clipKey}' was not found.");
+        }
+        
+        if (entity.HasValue && extras.TryGetProperty("effect", out var effectProp) && effectProp.ValueKind == JsonValueKind.String)
+        {
+            string effectKey = effectProp.GetString() ?? "";
+            if (presets.ParticleEffects.TryGetValue(effectKey, out var effect))
+                world.AddComponent(entity.Value, new ParticleEmitterComponent { Effect = effect, Autoplay = true, Loop = true });
+            else
+                Log.Warning($"GltfReader: ParticleEffect '{effectKey}' was not found.");
         }
     }
 

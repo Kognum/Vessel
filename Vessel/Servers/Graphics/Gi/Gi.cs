@@ -398,7 +398,7 @@ public static partial class GraphicsServer
             BaseSampleCount = (uint)Math.Clamp(GiSamplesPerSurfel, 1, 32),
             HasEnvironment = _gpuEnvironmentPrefiltered != null ? 1u : 0u,
             AmbientLightSource = (uint)env.AmbientLightSource,
-            LightCount = frame.Lighting.LightCount,
+            LightCount = frame.GiLightCount,
             Lights = frame.Lighting.Lights
         };
 

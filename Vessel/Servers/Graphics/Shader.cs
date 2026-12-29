@@ -229,10 +229,16 @@ public static partial class GraphicsServer
         }
     }
 
-    private static unsafe void PushVertex<T>(IntPtr command, T value, uint slot = 0) where T : unmanaged => 
-        SDL.PushGPUVertexUniformData(command, slot, (IntPtr)(&value), (uint)sizeof(T));
-    private static unsafe void PushFragment<T>(IntPtr command, T value, uint slot = 0) where T : unmanaged => 
-        SDL.PushGPUFragmentUniformData(command, slot, (IntPtr)(&value), (uint)sizeof(T));
+    private static unsafe void PushVertex<T>(IntPtr command, in T value, uint slot = 0) where T : unmanaged
+    {
+        fixed (T* ptr = &value)
+            SDL.PushGPUVertexUniformData(command, slot, (IntPtr)ptr, (uint)sizeof(T));
+    }
+    private static unsafe void PushFragment<T>(IntPtr command, in T value, uint slot = 0) where T : unmanaged
+    {
+        fixed (T* ptr = &value)
+            SDL.PushGPUFragmentUniformData(command, slot, (IntPtr)ptr, (uint)sizeof(T));
+    }
     internal static unsafe void PushCompute<T>(IntPtr command, in T value, uint slot = 0) where T : unmanaged
     {
         fixed (T* ptr = &value)

@@ -106,8 +106,7 @@ public static partial class Game
         UpdateAnimations(deltaTime);
         UpdatePhysics(deltaTime);
         UpdateAudio(deltaTime);
-        UiServer.Update(deltaTime);
-        UpdateRendering();
+        UpdateRendering(deltaTime);
 
         PaceFrame(elapsedTime);
     }
@@ -147,9 +146,11 @@ public static partial class Game
         AudioServer.Update(deltaTime);
     }
     
-    static void UpdateRendering()
+    static void UpdateRendering(double deltaTime)
     {
         CurrentWorld.RunSystems(CallbackType.Draw);
+        UiServer.Update(deltaTime);
+        GraphicsServer.UpdateParticles(deltaTime);
         GraphicsServer.Draw();
     }
 

@@ -90,6 +90,7 @@ internal struct Frame
     public CameraComponent Camera;
     public CompositeUniforms Lighting;
     public int SpotShadowCount;
+    public uint GiLightCount;
     public bool CsmEnabled;
     public Vector3 CsmLightDir;
 }
@@ -144,6 +145,7 @@ public static partial class GraphicsServer
         InitializeSkinning();
         InitializeContactShadows();
         InitializeGi();
+        InitializeParticles();
         InitializeTransparent();
         InitializeAntiAliasing(swapchainFormat);
         InitializeUpscaling(swapchainFormat);
@@ -190,10 +192,12 @@ public static partial class GraphicsServer
         _flatNormal?.Dispose();
         _flatNormal = null!;
 
+        ClearMeshBounds();
         CleanupShadows();
         CleanupSkinning();
         CleanupContactShadows();
         CleanupGi();
+        CleanupParticles();
         CleanupTransparent();
         CleanupAntiAliasing();
         CleanupUpscaling();
@@ -278,6 +282,7 @@ public static partial class GraphicsServer
         _albedo?.Dispose();
         _emissive?.Dispose();
         _sceneHdr?.Dispose();
+        DisposeDistortionBackground();
         _sceneLdr?.Dispose();
 
         _depth = new(Context, width, height, SDL.GPUTextureFormat.D32Float, SDL.GPUTextureUsageFlags.DepthStencilTarget | SDL.GPUTextureUsageFlags.Sampler);
@@ -340,6 +345,7 @@ public static partial class GraphicsServer
         );
         frame.Lighting.LightCount = lightCount;
         frame.Lighting.CsmEnabled = frame.CsmEnabled ? 1u : 0u;
+        AppendParticleLights(ref frame.Lighting.Lights, ref frame.Lighting.LightCount, out frame.GiLightCount);
 
         ExecuteSkinning(in frame);
         ExecuteDirectionalShadows(in frame);
@@ -363,6 +369,7 @@ public static partial class GraphicsServer
 #endif
 
         Assert.SdlCondition(SDL.SubmitGPUCommandBuffer(frame.Command));
+        FlushParticlePendingReleases();
         UiServer.PostRender();
     }
 
