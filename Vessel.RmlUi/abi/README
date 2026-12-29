@@ -1,0 +1,40 @@
+PREREQ.
+- CMake 3.16+
+- (LINUX ONLY) clang++
+- (WINDOWS ONLY) MSVC
+- RmlUi RUNTIME BINARIES IN  ../runtimes/<rid>/native/
+  - (LINUX ONLY) librmlui.so, librmlui_debugger.so
+  - (WINDOWS ONLY) rmlui.dll, rmlui_debugger.dll, rmlui.lib, rmlui_debugger.lib
+
+COMPILE (always run on repository root)
+(LINUX)
+cmake -S Vessel.RmlUi/abi -B build/rmlui_c -DCMAKE_BUILD_TYPE=Release
+cmake --build build/rmlui_c
+rm -rf build
+
+(WINDOWS)
+cmake -S Vessel.RmlUi/abi -B build/rmlui_c -A x64
+cmake --build build/rmlui_c --config Release
+rmdir /s /q build
+
+(CORSS COMPILING *WINDOWS* FROM LINUX)
+(first donwload xwin from https://github.com/Jake-Shadle/xwin/releases)
+xwin --accept-license splat --output ~/.xwin
+cmake -S Vessel.RmlUi/abi -B build/rmlui_c_win -G Ninja \
+  -DCMAKE_SYSTEM_NAME=Windows \
+  -DCMAKE_SYSTEM_PROCESSOR=x86_64 \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreadedDLL \
+  -DCMAKE_CXX_COMPILER=clang-cl \
+  -DCMAKE_LINKER=lld-link \
+  -DCMAKE_CXX_COMPILER_TARGET=x86_64-pc-windows-msvc \
+  -DCMAKE_CXX_FLAGS="/EHsc /imsvc $HOME/.xwin/crt/include /imsvc $HOME/.xwin/sdk/include/ucrt /imsvc $HOME/.xwin/sdk/include/um /imsvc $HOME/.xwin/sdk/include/shared" \
+  -DCMAKE_EXE_LINKER_FLAGS="/libpath:$HOME/.xwin/crt/lib/x86_64 /libpath:$HOME/.xwin/sdk/lib/um/x86_64 /libpath:$HOME/.xwin/sdk/lib/ucrt/x86_64" \
+  -DCMAKE_SHARED_LINKER_FLAGS="/libpath:$HOME/.xwin/crt/lib/x86_64 /libpath:$HOME/.xwin/sdk/lib/um/x86_64 /libpath:$HOME/.xwin/sdk/lib/ucrt/x86_64"
+cmake --build build/rmlui_c_win
+rm -rf build
+
+NOTES
+- The built DLL is written directly toVessel.RmlUi/runtimes/win-x64/native/rmlui_c(.dll/.so)
+- Vessel.RmlUi.csproj does not run CMake automatically on dotnet build. Rebuild rmlui_c manually whenever rmlui_c.h or rmlui_c.cpp changes.
+- Vessel.RmlUi.csproj copies everything under runtimes/**/* to the build output directory.

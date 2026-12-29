@@ -1,0 +1,44 @@
+#include "rmlui_c.h"
+#include <Core.h>
+#include <Debugger.h>
+#include <cstddef>
+#include <cstring>
+#include <memory>
+#include <string>
+static_assert(sizeof(RmlVector2f) == sizeof(Rml::Vector2f), "RmlVector2f size mismatch");
+static_assert(offsetof(RmlVector2f, x) == offsetof(Rml::Vector2f, x), "RmlVector2f.x offset mismatch");
+static_assert(offsetof(RmlVector2f, y) == offsetof(Rml::Vector2f, y), "RmlVector2f.y offset mismatch");
+static_assert(sizeof(RmlVector2i) == sizeof(Rml::Vector2i), "RmlVector2i size mismatch");
+static_assert(offsetof(RmlVector2i, x) == offsetof(Rml::Vector2i, x), "RmlVector2i.x offset mismatch");
+static_assert(offsetof(RmlVector2i, y) == offsetof(Rml::Vector2i, y), "RmlVector2i.y offset mismatch");
+static_assert(sizeof(RmlColourb) == sizeof(Rml::ColourbPremultiplied), "RmlColourb size mismatch");
+static_assert(sizeof(RmlVertex) == sizeof(Rml::Vertex), "RmlVertex size mismatch");
+static_assert(offsetof(RmlVertex, position) == offsetof(Rml::Vertex, position), "RmlVertex.position offset mismatch");
+static_assert(offsetof(RmlVertex, colour) == offsetof(Rml::Vertex, colour), "RmlVertex.colour offset mismatch");
+static_assert(offsetof(RmlVertex, tex_coord) == offsetof(Rml::Vertex, tex_coord), "RmlVertex.tex_coord offset mismatch");
+namespace {
+inline char* AllocString(const Rml::String& str) {
+    char* out = new char[str.size() + 1];
+    std::memcpy(out, str.data(), str.size());
+    out[str.size()] = '\0';
+    return out;
+}
+inline RmlElementHandle* AllocElementList(const Rml::ElementList& list, int32_t* out_count) {
+    if (out_count)
+        *out_count = static_cast<int32_t>(list.size());
+    if (list.empty())
+        return nullptr;
+    auto* arr = new RmlElementHandle[list.size()];
+    for (size_t i = 0; i < list.size(); ++i)
+        arr[i] = reinterpret_cast<RmlElementHandle>(list[i]);
+    return arr;
+}
+inline void AssignStdStringCallback(void* ctx, const char* data, size_t length) {
+    auto* target = static_cast<Rml::String*>(ctx);
+    if (target) {
+        if (data && length > 0)
+            target->assign(data, length);
+        else
+            target->clear();
+    }
+}
