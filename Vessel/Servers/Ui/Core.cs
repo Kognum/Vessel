@@ -1,6 +1,5 @@
 using SDL3;
 using Vessel.Components;
-using Vessel.Core;
 using Vessel.Helper;
 using Vessel.RmlUi;
 using Vessel.Servers.Ui;
@@ -22,11 +21,7 @@ public static partial class UiServer
     public static bool DebuggerVisible
     {
         get => _initialised && Debugger.IsVisible();
-        set
-        {
-            if (_initialised)
-                Debugger.SetVisible(value);
-        }
+        set { if (_initialised) Debugger.SetVisible(value); }
     }
 
     public static bool LoadFont(

@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using System.Text;
 
 namespace Vessel.Assets;
 
@@ -13,9 +14,10 @@ public static class AssetManager
 
     private static ZipArchive? _zip;
 
-    public static byte[] LoadRaw(string virtualPath)
+    public static string LoadText(string path) => Encoding.UTF8.GetString(LoadRaw(path));
+    public static byte[] LoadRaw(string path)
     {
-        var diskPath = GetDiskPath(virtualPath);
+        var diskPath = GetDiskPath(path);
         if (diskPath is not null)
         {
             return File.ReadAllBytes(diskPath);
@@ -24,7 +26,7 @@ public static class AssetManager
         if (File.Exists(ResourcesZip))
         {
             if (_zip is null) _zip = ZipFile.OpenRead(ResourcesZip);
-            var entry = _zip.GetEntry(NormalizePath(virtualPath, forZips: true));
+            var entry = _zip.GetEntry(NormalizePath(path, forZips: true));
             if (entry != null)
             {
                 using var stream = entry.Open();
@@ -34,7 +36,7 @@ public static class AssetManager
             }
         }
 
-        throw new FileNotFoundException($"Asset not found.", virtualPath);
+        throw new FileNotFoundException($"Asset not found.", path);
     }
 
     // TODO async loading

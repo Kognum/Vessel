@@ -13,7 +13,7 @@
 //    :     : :: ::  :: : :   :: : :   : :: ::  : :: : : (SAMPLE)
 //
 // First Person
-// DESC.: FPS Controller in de_dust2 map, showcase of physics
+// DESC.: FPS Controller in de_dust2 map, showcase of physics and ui
 
 using System.Numerics;
 using SDL3;
@@ -111,7 +111,8 @@ prefab.AddEntity(
                 else
                     physicsBody.Velocity.Y += PhysicsServer.Gravity * (float)dt;
             }
-        }], 
+        }
+    ], 
     withChildren: [
         prefab.AddEntity(
             called: "head",
@@ -119,9 +120,35 @@ prefab.AddEntity(
                 new TransformComponent { Position = new Vector3(0f, standingHeight, 0f) },
                 new CameraComponent(),
                 ]
-            )
-        ]
-    );
+            ),
+        prefab.AddEntity(
+            called: "ui",
+            withComponents: [
+                new UiPageComponent
+                {
+                    Document = """
+                         <img id="crosshair" src="texture_crosshair.png" />
+                         """,
+                    Style = """
+                         body {
+                             width: 100%;
+                             height: 100%;
+                             margin: 0;
+                             display: flex;
+                             align-items: center;
+                             justify-content: center;
+                             pointer-events: none;
+                         }
+                         #crosshair {
+                             width: 16dp;
+                             height: 16dp;
+                         }
+                         """
+                }
+            ]
+        ),
+    ]
+);
 GltfReader.Presets.Prefabs.Add("firstperson", prefab);
 
 // Load Map
