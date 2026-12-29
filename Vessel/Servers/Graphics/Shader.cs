@@ -122,7 +122,8 @@ public static partial class GraphicsServer
         bool blend = false,
         uint vertexUniforms = 1u,
         uint fragmentSamplers = 1u,
-        uint fragmentUniforms = 1u)
+        uint fragmentUniforms = 1u,
+        bool? depthWrite = null)
     {
         var vertexShader = LoadShader(vertex, SDL.GPUShaderStage.Vertex, 0, vertexUniforms);
         IntPtr fragmentShader = IntPtr.Zero;
@@ -207,7 +208,7 @@ public static partial class GraphicsServer
                     DepthStencilState = new()
                     {
                         EnableDepthTest = depth,
-                        EnableDepthWrite = depth,
+                        EnableDepthWrite = depthWrite ?? depth,
                         CompareOp = SDL.GPUCompareOp.LessOrEqual
                     },
                     TargetInfo = new()

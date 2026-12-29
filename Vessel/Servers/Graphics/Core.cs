@@ -83,6 +83,7 @@ public static partial class GraphicsServer
         mesh.GpuBuffers?.Dispose();
         mesh.GpuBuffers = null;
         RemoveShadowMeshBounds(mesh.Mesh);
+        RemoveTransparentSubmeshCenters(mesh.Mesh);
 
         for (int m = 0; m < mesh.Materials.Length; m++)
         {
@@ -137,6 +138,7 @@ public static partial class GraphicsServer
         _worldMatrixCache.Clear();
         _worldMatrixVisiting.Clear();
         ClearShadowMeshBounds();
+        ClearTransparentSubmeshCenters();
         DisposeGiWorldResources();
         ResetSkinningWorldState();
     }

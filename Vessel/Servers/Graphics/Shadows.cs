@@ -75,6 +75,26 @@ public static partial class GraphicsServer
         return bounds;
     }
 
+    private static bool HasShadowCastingSubmesh(in MeshComponent instance)
+    {
+        if (instance.Mesh.Groups.Count == 0)
+        {
+            var material = instance.Materials.Length > 0 ? instance.Materials[0] : _defaultMaterial;
+            return material.AlphaMode != AlphaMode.Blend;
+        }
+
+        foreach (var group in instance.Mesh.Groups)
+        {
+            var material = (uint)group.MaterialIndex < (uint)instance.Materials.Length
+                ? instance.Materials[group.MaterialIndex]
+                : _defaultMaterial;
+            if (material.AlphaMode != AlphaMode.Blend)
+                return true;
+        }
+
+        return false;
+    }
+
     private static (float Near, float Far) CalculateCasterDepth(Matrix4x4 lightView)
     {
         float minZ = float.PositiveInfinity, maxZ = float.NegativeInfinity;
@@ -83,7 +103,7 @@ public static partial class GraphicsServer
         for (int m = 0; m < pool.Count; m++)
         {
             ref readonly var instance = ref pool.Dense[m];
-            if (!instance.Visible || !instance.CastShadow || instance.Mesh.Vertices.Length == 0)
+            if (!instance.Visible || !instance.CastShadow || instance.Mesh.Vertices.Length == 0 || !HasShadowCastingSubmesh(in instance))
                 continue;
 
             (Vector3 Min, Vector3 Max) bounds;
@@ -188,7 +208,7 @@ public static partial class GraphicsServer
         for (int i = 0; i < pool.Count; i++)
         {
             ref readonly var instance = ref pool.Dense[i];
-            if (!instance.Visible || !instance.CastShadow || instance.GpuBuffers == null)
+            if (!instance.Visible || !instance.CastShadow || instance.GpuBuffers == null || !HasShadowCastingSubmesh(in instance))
                 continue;
 
             BindMesh(pass, instance.GpuBuffers);
@@ -196,7 +216,8 @@ public static partial class GraphicsServer
             if (instance.Mesh.Groups.Count == 0)
             {
                 var material = instance.Materials.Length > 0 ? instance.Materials[0] : _defaultMaterial;
-                DrawShadowSubmesh(pass, command, viewProj, instance.WorldMatrix, in material, instance.GpuBuffers.IndexCount, 0);
+                if (material.AlphaMode != AlphaMode.Blend)
+                    DrawShadowSubmesh(pass, command, viewProj, instance.WorldMatrix, in material, instance.GpuBuffers.IndexCount, 0);
             }
             else
             {
@@ -205,6 +226,8 @@ public static partial class GraphicsServer
                     var material = (uint)group.MaterialIndex < (uint)instance.Materials.Length
                         ? instance.Materials[group.MaterialIndex]
                         : _defaultMaterial;
+                    if (material.AlphaMode == AlphaMode.Blend)
+                        continue;
                     DrawShadowSubmesh(pass, command, viewProj, instance.WorldMatrix, in material, group.IndexCount, group.StartIndex);
                 }
             }
@@ -224,7 +247,10 @@ public static partial class GraphicsServer
         {
             ViewProj = viewProj,
             Model = worldMatrix,
-            HasTexture = material.GpuDiffuseTexture != null ? 1u : 0u
+            BaseColor = new Vector4(material.BaseColorLinear, material.Opacity),
+            HasTexture = material.GpuDiffuseTexture != null ? 1u : 0u,
+            AlphaMode = (uint)material.AlphaMode,
+            AlphaCutoff = material.AlphaCutoff
         };
         PushVertex(command, uniforms);
         PushFragment(command, uniforms);

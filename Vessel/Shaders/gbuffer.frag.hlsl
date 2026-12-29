@@ -7,21 +7,8 @@ SamplerState metallicRoughnessSampler : register(s2, space2);
 Texture2D<float4> emissiveTex : register(t3, space2);
 SamplerState emissiveSampler : register(s3, space2);
 
-cbuffer GBufferUniforms : register(b0, space3) {
-    column_major float4x4 viewProj;
-    column_major float4x4 model;
-    column_major float4x4 normalMat;
-    float4 baseColor;
-    float4 emissiveColor;
-    uint hasTexture;
-    float roughness;
-    float metalness;
-    float specular;
-    uint hasNormalMap;
-    float normalScale;
-    uint hasMetallicRoughnessMap;
-    uint hasEmissiveMap;
-};
+#define MATERIAL_FRAGMENT
+#include "material_common.hlsl"
 
 struct FragmentInput {
     float4 position : SV_Position;
@@ -44,28 +31,6 @@ float2 octEncode(float3 n) {
     n /= (abs(n.x) + abs(n.y) + abs(n.z));
     n.xy = n.z >= 0.0 ? n.xy : octWrap(n.xy);
     return n.xy * 0.5 + 0.5;
-}
-
-// Using a ddx/ddy cotangent frame avoids storing vertex tangents, but minor
-// seams/noise are possible on steep UV gradients, tiny triangles, or mirrored UVs.
-float3 perturbNormal(float3 worldPos, float3 n, float2 uv, float3 mapN) {
-    float3 dp1 = ddx(worldPos);
-    float3 dp2 = ddy(worldPos);
-    float2 duv1 = ddx(uv);
-    float2 duv2 = ddy(uv);
-
-    float3 dp2perp = cross(dp2, n);
-    float3 dp1perp = cross(n, dp1);
-    float3 t = dp2perp * duv1.x + dp1perp * duv2.x;
-    float3 b = dp2perp * duv1.y + dp1perp * duv2.y;
-
-    float maxLenSq = max(dot(t, t), dot(b, b));
-    if (maxLenSq <= 1e-12) {
-        return n;
-    }
-
-    float invMax = rsqrt(maxLenSq);
-    return normalize(t * (mapN.x * invMax) + b * (mapN.y * invMax) + n * mapN.z);
 }
 
 FragmentOutput main(FragmentInput input, bool isFront : SV_IsFrontFace) {
@@ -93,12 +58,14 @@ FragmentOutput main(FragmentInput input, bool isFront : SV_IsFrontFace) {
     output.normal = float4(octEncode(n), outRoughness, specular);
 
     float3 color = baseColor.rgb;
+    float alpha = baseColor.a;
     if (hasTexture != 0u) {
         float4 texColor = albedoTex.Sample(albedoSampler, uv);
-        if (texColor.a < 0.5) {
-            discard;
-        }
+        alpha *= texColor.a;
         color *= texColor.rgb;
+    }
+    if (alphaMode == 1u && alpha < alphaCutoff) {
+        discard;
     }
     output.albedo = float4(color, outMetalness);
 

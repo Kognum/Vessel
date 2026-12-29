@@ -17,12 +17,22 @@ public struct MeshComponent
     public MeshComponent() { }
 }
 
+public enum AlphaMode
+{
+    Opaque,
+    Binary,
+    Blend
+}
+
 public struct MaterialData
 {
     public string Uuid { get; } = Guid.NewGuid().ToString();
     public string Name = "Default";
     
     public Vector3 BaseColorLinear = Vector3.One;
+    public float Opacity = 1.0f;
+    public AlphaMode AlphaMode = AlphaMode.Opaque;
+    public float AlphaCutoff = 0.5f;
     public float Roughness = 1.0f;
     public float Metallic = 0.0f;
     public float Specular = 0.5f;

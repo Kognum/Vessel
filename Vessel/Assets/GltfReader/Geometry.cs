@@ -131,13 +131,24 @@ public static partial class GltfReader
             var mat = new MaterialData
             {
                 Name = GetString(matJson, "name", $"Mat_{index}"),
-                DoubleSided = matJson.TryGetProperty("doubleSided", out var ds) && ds.GetBoolean()
+                DoubleSided = matJson.TryGetProperty("doubleSided", out var ds) && ds.GetBoolean(),
+                AlphaMode = GetString(matJson, "alphaMode", "OPAQUE") switch
+                {
+                    "MASK" => AlphaMode.Binary,
+                    "BLEND" => AlphaMode.Blend,
+                    _ => AlphaMode.Opaque
+                },
+                AlphaCutoff = GetFloat(matJson, "alphaCutoff", 0.5f)
             };
 
             if (matJson.TryGetProperty("pbrMetallicRoughness", out var pbr))
             {
                 if (pbr.TryGetProperty("baseColorFactor", out var bcf))
-                    mat.BaseColorLinear = ReadVec3(bcf);
+                {
+                    Vector4 baseColor = ReadVec4(bcf);
+                    mat.BaseColorLinear = new Vector3(baseColor.X, baseColor.Y, baseColor.Z);
+                    mat.Opacity = baseColor.W;
+                }
                 mat.Roughness = GetFloat(pbr, "roughnessFactor", mat.Roughness);
 
                 int mrTexIdx = pbr.TryGetProperty("metallicRoughnessTexture", out var mrt) && mrt.TryGetProperty("index", out var mrti)

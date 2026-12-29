@@ -338,6 +338,7 @@ internal sealed class GiSceneBvh : IDisposable
                 Mix(ref hash, BitConverter.SingleToUInt32Bits(mat.BaseColorLinear.X), prime);
                 Mix(ref hash, BitConverter.SingleToUInt32Bits(mat.BaseColorLinear.Y), prime);
                 Mix(ref hash, BitConverter.SingleToUInt32Bits(mat.BaseColorLinear.Z), prime);
+                Mix(ref hash, (uint)mat.AlphaMode, prime);
                 Mix(ref hash, mat.DiffuseMap != null ? (uint)RuntimeHelpers.GetHashCode(mat.DiffuseMap) : 0u, prime);
             }
         }
@@ -396,6 +397,8 @@ internal sealed class GiSceneBvh : IDisposable
             if (mesh.Groups.Count == 0)
             {
                 var mat = instance.Materials.Length > 0 ? instance.Materials[0] : defaultMaterial;
+                if (mat.AlphaMode == AlphaMode.Blend)
+                    continue;
                 Vector4 color = new(ResolveMaterialAlbedo(in mat, textureAlbedoCache), 0f);
                 AppendTriangles(mesh, 0, mesh.Indices.Length, in world, color, vertexRemap, allPositions, allAttributes, allTriIndices, triangle);
             }
@@ -406,6 +409,8 @@ internal sealed class GiSceneBvh : IDisposable
                     var mat = (uint)group.MaterialIndex < (uint)instance.Materials.Length
                         ? instance.Materials[group.MaterialIndex]
                         : defaultMaterial;
+                    if (mat.AlphaMode == AlphaMode.Blend)
+                        continue;
                     Vector4 color = new(ResolveMaterialAlbedo(in mat, textureAlbedoCache), 0f);
                     AppendTriangles(mesh, group.StartIndex, group.IndexCount, in world, color, vertexRemap, allPositions, allAttributes, allTriIndices, triangle);
                 }

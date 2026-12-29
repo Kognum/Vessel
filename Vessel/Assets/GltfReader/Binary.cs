@@ -431,6 +431,16 @@ public static partial class GltfReader
         return new Vector3(x, y, z);
     }
 
+    private static Vector4 ReadVec4(JsonElement elem)
+    {
+        var e = elem.EnumerateArray();
+        e.MoveNext(); float x = e.Current.GetSingle();
+        e.MoveNext(); float y = e.Current.GetSingle();
+        e.MoveNext(); float z = e.Current.GetSingle();
+        float w = e.MoveNext() ? e.Current.GetSingle() : 1f;
+        return new Vector4(x, y, z, w);
+    }
+
     private static Quaternion ReadQuaternion(JsonElement elem)
     {
         var e = elem.EnumerateArray();

@@ -44,6 +44,9 @@ public struct GBufferUniforms
     public float NormalScale;
     public uint HasMetallicRoughnessMap;
     public uint HasEmissiveMap;
+    public uint AlphaMode;
+    public float AlphaCutoff;
+    public Vector2 AlphaPadding;
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -141,6 +144,7 @@ public static partial class GraphicsServer
         InitializeSkinning();
         InitializeContactShadows();
         InitializeGi();
+        InitializeTransparent();
         InitializeAntiAliasing(swapchainFormat);
         InitializeUpscaling(swapchainFormat);
         InitializeColorCorrection();
@@ -190,6 +194,7 @@ public static partial class GraphicsServer
         CleanupSkinning();
         CleanupContactShadows();
         CleanupGi();
+        CleanupTransparent();
         CleanupAntiAliasing();
         CleanupUpscaling();
         CleanupColorCorrection();
@@ -344,6 +349,7 @@ public static partial class GraphicsServer
         ExecuteGi(in frame);
         ExecuteContactShadows(in frame);
         DrawLighting(ref frame);
+        DrawTransparent(in frame);
         DrawPresent(in frame);
         
         DrawColorCorrection(in frame);
@@ -386,22 +392,38 @@ public static partial class GraphicsServer
             if (!instance.Visible || instance.GpuBuffers == null)
                 continue;
 
-            BindMesh(pass, instance.GpuBuffers);
-            Matrix4x4.Invert(instance.WorldMatrix, out var inverse);
-            Matrix4x4 normalMat = Matrix4x4.Transpose(inverse);
-
             if (instance.Mesh.Groups.Count == 0)
             {
                 var material = instance.Materials.Length > 0 ? instance.Materials[0] : _defaultMaterial;
+                if (material.AlphaMode == AlphaMode.Blend)
+                    continue;
+
+                BindMesh(pass, instance.GpuBuffers);
+                Matrix4x4.Invert(instance.WorldMatrix, out var inverse);
+                Matrix4x4 normalMat = Matrix4x4.Transpose(inverse);
                 DrawSubmesh(pass, frame.Command, in frame.Camera, instance.WorldMatrix, normalMat, in material, instance.GpuBuffers.IndexCount, 0);
             }
             else
             {
+                bool bound = false;
+                Matrix4x4 normalMat = Matrix4x4.Identity;
+
                 foreach (var group in instance.Mesh.Groups)
                 {
                     var material = (uint)group.MaterialIndex < (uint)instance.Materials.Length
                         ? instance.Materials[group.MaterialIndex]
                         : _defaultMaterial;
+                    if (material.AlphaMode == AlphaMode.Blend)
+                        continue;
+
+                    if (!bound)
+                    {
+                        BindMesh(pass, instance.GpuBuffers);
+                        Matrix4x4.Invert(instance.WorldMatrix, out var inverse);
+                        normalMat = Matrix4x4.Transpose(inverse);
+                        bound = true;
+                    }
+
                     DrawSubmesh(pass, frame.Command, in frame.Camera, instance.WorldMatrix, normalMat, in material, group.IndexCount, group.StartIndex);
                 }
             }
@@ -409,6 +431,29 @@ public static partial class GraphicsServer
 
         SDL.EndGPURenderPass(pass);
     }
+
+    private static GBufferUniforms BuildMaterialUniforms(
+        in CameraComponent camera,
+        in Matrix4x4 worldMatrix,
+        in Matrix4x4 normalMat,
+        in MaterialData material) => new()
+    {
+        ViewProj = camera.ViewProjectionMatrix,
+        Model = worldMatrix,
+        NormalMat = normalMat,
+        BaseColor = new Vector4(material.BaseColorLinear, material.Opacity),
+        EmissiveColor = new Vector4(material.EmissiveColorLinear, 1f),
+        HasTexture = material.GpuDiffuseTexture != null ? 1u : 0u,
+        Roughness = material.Roughness,
+        Metalness = material.Metallic,
+        Specular = material.Specular,
+        HasNormalMap = material.GpuNormalTexture != null ? 1u : 0u,
+        NormalScale = material.NormalScale,
+        HasMetallicRoughnessMap = material.GpuMetallicRoughnessTexture != null ? 1u : 0u,
+        HasEmissiveMap = material.GpuEmissiveTexture != null ? 1u : 0u,
+        AlphaMode = (uint)material.AlphaMode,
+        AlphaCutoff = material.AlphaCutoff
+    };
 
     private static void DrawSubmesh(
         IntPtr pass,
@@ -421,22 +466,7 @@ public static partial class GraphicsServer
         int startIndex)
     {
         SDL.BindGPUGraphicsPipeline(pass, material.DoubleSided ? _doubleSidedPipeline : _gbufferPipeline);
-        var uniforms = new GBufferUniforms
-        {
-            ViewProj = camera.ViewProjectionMatrix,
-            Model = worldMatrix,
-            NormalMat = normalMat,
-            BaseColor = new Vector4(material.BaseColorLinear, 1f),
-            EmissiveColor = new Vector4(material.EmissiveColorLinear, 1f),
-            HasTexture = material.GpuDiffuseTexture != null ? 1u : 0u,
-            Roughness = material.Roughness,
-            Metalness = material.Metallic,
-            Specular = material.Specular,
-            HasNormalMap = material.GpuNormalTexture != null ? 1u : 0u,
-            NormalScale = material.NormalScale,
-            HasMetallicRoughnessMap = material.GpuMetallicRoughnessTexture != null ? 1u : 0u,
-            HasEmissiveMap = material.GpuEmissiveTexture != null ? 1u : 0u
-        };
+        var uniforms = BuildMaterialUniforms(in camera, in worldMatrix, in normalMat, in material);
         PushVertex(command, uniforms);
         PushFragment(command, uniforms);
         _gbufferSamplers[0] = (material.GpuDiffuseTexture ?? _white).Binding;
