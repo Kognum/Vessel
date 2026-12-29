@@ -36,14 +36,14 @@ public static class Color
 
     public static SDL.Color ToSdlColor(this Vector4 color) => new()
     {
-        R = FloatToByte(color.X),
-        G = FloatToByte(color.Y),
-        B = FloatToByte(color.Z),
-        A = FloatToByte(color.W)
+        R = color.X.ToByte(),
+        G = color.Y.ToByte(),
+        B = color.Z.ToByte(),
+        A = color.W.ToByte()
     };
     public static SDL.Color ToSdlColor(this Vector3 color, float alpha = 1f) =>
         ToSdlColor(new Vector4(color, alpha));
 
-    private static byte FloatToByte(float value) =>
+    private static byte ToByte(this float value) =>
         (byte)MathF.Round(Math.Clamp(value, 0f, 1f) * 255f);
 }
