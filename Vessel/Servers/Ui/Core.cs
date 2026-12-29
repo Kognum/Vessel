@@ -87,6 +87,7 @@ public static partial class UiServer
         _context.DensityIndependentPixelRatio = dpRatio;
 
         Debugger.Initialise(_context);
+        Debugger.SetContext(_context);
     }
     internal static void Cleanup()
     {

@@ -94,7 +94,8 @@ world.AddEntity(
                     * speed * (float)dt;
             }
         }
-    ]);
+    ]
+);
 
 Game.CurrentWorld = world;
 Game.Run();

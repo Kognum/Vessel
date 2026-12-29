@@ -31,7 +31,7 @@ internal sealed class VesselSystemInterface : SystemInterface
                 break;
             case LogType.Info:
             case LogType.Always:
-                Log.Info($"RmlUi: {message}");
+                // Log.Info($"RmlUi: {message}"); // annoying
                 break;
         }
         return true;

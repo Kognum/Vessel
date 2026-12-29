@@ -119,8 +119,8 @@ prefab.AddEntity(
             withComponents: [
                 new TransformComponent { Position = new Vector3(0f, standingHeight, 0f) },
                 new CameraComponent(),
-                ]
-            ),
+            ]
+        ),
         prefab.AddEntity(
             called: "ui",
             withComponents: [
