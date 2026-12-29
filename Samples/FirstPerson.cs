@@ -37,10 +37,10 @@ const float standingHeight = 2.2f;
 const float crouchHeight = 1.6f;
 
 // Setup Environment
-var skybox = AssetManager.LoadRaw("skybox_day.exr");
+var skybox = AssetManager.LoadRaw("skybox_day.hdr");
 var environment = new Environment
 {
-    BackgroundTexture = ExrReader.Load(skybox),
+    BackgroundTexture = HdrReader.Load(skybox),
     AmbientLightSource = AmbientLightSource.Sky,
 };
 GltfReader.Presets.Environments.Add("default", environment);

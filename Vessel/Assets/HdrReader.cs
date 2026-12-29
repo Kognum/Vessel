@@ -1,42 +1,29 @@
-using System.Runtime.InteropServices;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
+using StbImageSharp;
 using Vessel.Helper;
 using Vessel.Servers.Graphics;
 
 namespace Vessel.Assets;
 
-public static class ExrReader
+public static class HdrReader
 {
     public static CpuTexture Load(byte[] data, string name = "")
     {
         try
         {
-            using var image = Image.Load<RgbaVector>(data.AsSpan());
-            int width = image.Width;
-            int height = image.Height;
-            float[] floatPixels = new float[width * height * 4];
-
-            image.CopyPixelDataTo(MemoryMarshal.Cast<float, RgbaVector>(floatPixels.AsSpan()));
-
-            for (int i = 0; i < floatPixels.Length; i++)
-            {
-                if (!float.IsFinite(floatPixels[i]))
-                    floatPixels[i] = 0f;
-            }
+            var image = ImageResultFloat.FromMemory(data, ColorComponents.RedGreenBlueAlpha);
 
             return new CpuTexture
             {
                 Name = Path.GetFileName(name),
-                Width = width,
-                Height = height,
-                Rgba32FloatData = floatPixels,
+                Width = image.Width,
+                Height = image.Height,
+                Rgba32FloatData = image.Data,
                 FlipY = false
             };
         }
         catch (Exception ex)
         {
-            Log.Warning($"Failed to load EXR '{name}': {ex.Message}. Using procedural sky fallback.");
+            Log.Warning($"Failed to load HDR '{name}': {ex.Message}. Using procedural sky fallback.");
             return CreateFallbackSky(Path.GetFileName(name));
         }
 

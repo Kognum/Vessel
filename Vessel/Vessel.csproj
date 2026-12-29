@@ -14,7 +14,7 @@
     <ItemGroup>
         <PackageReference Include="SDL3-CS" Version="3.4.20" />
         <PackageReference Include="SDL3-CS.Linux" Version="3.4.20" />
-        <PackageReference Include="SixLabors.ImageSharp" Version="4.1.4" />
+        <PackageReference Include="StbImageSharp" Version="2.30.16" />
         <PackageReference Include="Box3D" Version="0.1.0.20261216" />
         
         <ProjectReference Include="../Vessel.FMOD/Vessel.FMOD.csproj" />

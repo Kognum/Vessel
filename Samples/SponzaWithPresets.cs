@@ -31,10 +31,10 @@ const float moveSpeed = 5f;
 const float sprintMultiplier = 3f;
 
 // Setup Environment
-var skybox = AssetManager.LoadRaw("skybox_day.exr");
+var skybox = AssetManager.LoadRaw("skybox_day.hdr");
 GltfReader.Presets.Environments.Add("default", new Environment
 {
-    BackgroundTexture = ExrReader.Load(skybox),
+    BackgroundTexture = HdrReader.Load(skybox),
     AmbientLightSource = AmbientLightSource.Sky,
 });
 

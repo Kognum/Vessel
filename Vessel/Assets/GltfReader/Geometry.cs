@@ -1,7 +1,6 @@
 using System.Numerics;
 using System.Text.Json;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
+using StbImageSharp;
 using Vessel.Components;
 using Vessel.Servers.Graphics;
 
@@ -297,13 +296,11 @@ public static partial class GltfReader
 
     private static byte[] DecodeImageRgba8(Stream stream, out int width, out int height)
     {
-        using var image = Image.Load<Rgba32>(stream);
+        var image = ImageResult.FromStream(stream, ColorComponents.RedGreenBlueAlpha);
         width = image.Width;
         height = image.Height;
 
-        byte[] data = new byte[width * height * 4];
-        image.CopyPixelDataTo(data);
-        return data;
+        return image.Data;
     }
 
     private static void GenerateNormals(List<MeshVertex> vertices, List<uint> indices, int startIndex)

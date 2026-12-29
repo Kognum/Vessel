@@ -1,7 +1,6 @@
 using System.Numerics;
 using SDL3;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
+using StbImageSharp;
 using Vessel.Components;
 using Vessel.Core;
 using Vessel.Helper;
@@ -104,21 +103,17 @@ public static partial class GraphicsServer
     {
         using Stream stream = typeof(GraphicsServer).Assembly.GetManifestResourceStream(resourceName)
             ?? throw new FileNotFoundException($"Embedded resource '{resourceName}' not found.");
-        using var image = SixLabors.ImageSharp.Image.Load<Rgba32>(stream);
-        int width = image.Width;
-        int height = image.Height;
-        byte[] rgba = new byte[checked(width * height * 4)];
-        image.CopyPixelDataTo(rgba);
+        var image = ImageResult.FromStream(stream, ColorComponents.RedGreenBlueAlpha);
 
         var texture = new GpuTexture(
-            Context, width, height, SDL.GPUTextureFormat.R8G8B8A8Unorm,
+            Context, image.Width, image.Height, SDL.GPUTextureFormat.R8G8B8A8Unorm,
             SDL.GPUTextureUsageFlags.Sampler,
             filter: SDL.GPUFilter.Nearest,
             addressMode: SDL.GPUSamplerAddressMode.Repeat,
             label: "GI_BlueNoise");
         try
         {
-            texture.UploadLayer(rgba, 4);
+            texture.UploadLayer(image.Data, 4);
             return texture;
         }
         catch

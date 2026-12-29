@@ -37,8 +37,8 @@ var map = AssetManager.LoadRaw("map_sponza.glb");
 var world = GltfReader.Load(map);
 
 // Setup Environment
-var skybox = AssetManager.LoadRaw("skybox_day.exr");
-world.Environment.BackgroundTexture = ExrReader.Load(skybox);
+var skybox = AssetManager.LoadRaw("skybox_day.hdr");
+world.Environment.BackgroundTexture = HdrReader.Load(skybox);
 world.Environment.AmbientLightSource = AmbientLightSource.Sky;
 
 // Create Camera

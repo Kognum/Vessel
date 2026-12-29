@@ -113,7 +113,7 @@ public static unsafe partial class Inspector
 
                 var file = list[0];
                 var data = File.ReadAllBytes(file);
-                Game.CurrentWorld.Environment.BackgroundTexture = ExrReader.Load(data, file);
+                Game.CurrentWorld.Environment.BackgroundTexture = HdrReader.Load(data, file);
             });
         
             var fileFilters = new SDL.DialogFileFilter[] { new("EXR File", "exr") };
