@@ -8,27 +8,27 @@ public static partial class GltfReader
     private readonly record struct BufferView(int Buffer, int ByteOffset, int ByteLength, int ByteStride);
     private readonly record struct AccessorInfo(byte[] Buffer, int BaseOffset, int Count, int ByteStride, int ComponentType);
 
-    private static (byte[] Json, byte[]? Binary) ReadContainer(string fullPath)
+    private static (byte[] Json, byte[]? Binary) ReadContainer(byte[] data, string name)
     {
-        if (!fullPath.EndsWith(".glb", StringComparison.OrdinalIgnoreCase))
-            return (File.ReadAllBytes(fullPath), null);
+        if (data.Length < 12)
+            throw new InvalidDataException($"Not a valid GLB file: {name}");
 
-        using var fs = File.OpenRead(fullPath);
-        using var br = new BinaryReader(fs);
+        using var ms = new MemoryStream(data, writable: false);
+        using var br = new BinaryReader(ms);
 
         uint magic = br.ReadUInt32();
         _ = br.ReadUInt32(); // version
         uint totalLen = br.ReadUInt32();
 
         if (magic != 0x46546C67) // 'glTF'
-            throw new InvalidDataException($"Not a valid GLB file: {fullPath}");
+            throw new InvalidDataException($"Not a valid GLB file: {name}");
 
         uint jsonLen = br.ReadUInt32();
         _ = br.ReadUInt32(); // json chunk type
         byte[] jsonBytes = br.ReadBytes((int)jsonLen);
 
         byte[]? glbBinChunk = null;
-        if (fs.Position + 8 <= totalLen)
+        if (ms.Position + 8 <= totalLen)
         {
             uint binLen = br.ReadUInt32();
             _ = br.ReadUInt32(); // bin chunk type
@@ -38,7 +38,7 @@ public static partial class GltfReader
         return (jsonBytes, glbBinChunk);
     }
 
-    private static byte[]? ReadUriBytes(string uri, string baseDir, bool allowMissing = false)
+    private static byte[]? ReadUriBytes(string uri)
     {
         if (uri.StartsWith("data:", StringComparison.Ordinal))
         {
@@ -46,14 +46,10 @@ public static partial class GltfReader
             return Convert.FromBase64String(uri[(comma + 1)..]);
         }
 
-        string filePath = Path.Combine(baseDir, Uri.UnescapeDataString(uri));
-        if (allowMissing && !File.Exists(filePath))
-            return null;
-
-        return File.ReadAllBytes(filePath);
+        return null;
     }
 
-    private static List<byte[]> ReadBuffers(JsonElement root, string baseDir, byte[]? glbBinChunk)
+    private static List<byte[]> ReadBuffers(JsonElement root, byte[]? glbBinChunk)
     {
         var buffers = new List<byte[]>();
         if (!root.TryGetProperty("buffers", out var buffersElem))
@@ -65,7 +61,7 @@ public static partial class GltfReader
             if (idx == 0 && glbBinChunk != null && !bufElem.TryGetProperty("uri", out _))
                 buffers.Add(glbBinChunk);
             else if (bufElem.TryGetProperty("uri", out var uriProp))
-                buffers.Add(ReadUriBytes(uriProp.GetString() ?? "", baseDir) ?? Array.Empty<byte>());
+                buffers.Add(ReadUriBytes(uriProp.GetString() ?? "") ?? Array.Empty<byte>());
             else
                 buffers.Add(glbBinChunk ?? Array.Empty<byte>());
 

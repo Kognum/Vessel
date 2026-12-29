@@ -11,7 +11,6 @@ public static partial class GltfReader
 
     private sealed class LoadContext
     {
-        public required string BaseDir { get; init; }
         public required List<byte[]> Buffers { get; init; }
         public required List<BufferView> BufferViews { get; init; }
         public required List<JsonElement> Accessors { get; init; }
@@ -30,19 +29,17 @@ public static partial class GltfReader
         public required GltfReaderPresets Presets { get; init; }
     }
 
-    public static World Load(string fullPath, GltfReaderPresets? presets = null)
+    public static World Load(byte[] data, string name = "")
     {
         var world = new World();
-        string baseDir = Path.GetDirectoryName(fullPath) ?? "";
-        var (jsonBytes, glbBinChunk) = ReadContainer(fullPath);
+        var (jsonBytes, glbBinChunk) = ReadContainer(data, name);
 
         using var doc = JsonDocument.Parse(jsonBytes);
         JsonElement root = doc.RootElement;
 
         var ctx = new LoadContext
         {
-            BaseDir = baseDir,
-            Buffers = ReadBuffers(root, baseDir, glbBinChunk),
+            Buffers = ReadBuffers(root, glbBinChunk),
             BufferViews = ReadBufferViews(root),
             Accessors = ReadElementList(root, "accessors"),
             Images = ReadElementList(root, "images"),
@@ -53,12 +50,11 @@ public static partial class GltfReader
             Lights = ReadLights(root, BlenderLightIntensityScale),
             Cameras = ReadCameras(root),
             AnimatedNodes = CollectAnimatedNodes(root),
-            Presets = presets ?? Presets
+            Presets = Presets
         };
         ctx.Materials = ReadMaterials(ctx, root);
 
-        string rootName = Path.GetFileNameWithoutExtension(fullPath);
-        Entity rootEntity = world.AddEntity(rootName);
+        Entity rootEntity = world.AddEntity(name);
         world.AddComponent(rootEntity, new TransformComponent());
 
         if (root.TryGetProperty("scenes", out var scenesElem))

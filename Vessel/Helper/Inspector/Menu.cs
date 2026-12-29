@@ -39,10 +39,11 @@ public static unsafe partial class Inspector
             if (list.Length == 0) return; 
 
             var file = list[0];
-            Game.CurrentWorld = GltfReader.Load(file);
+            var data = File.ReadAllBytes(file);
+            Game.CurrentWorld = GltfReader.Load(data, file);
         });
         
-        var fileFilters = new SDL.DialogFileFilter[] { new("GLFT File", "gltf;glb") };
+        var fileFilters = new SDL.DialogFileFilter[] { new("GLB File", "glb") };
         SDL.ShowOpenFileDialog(callback, IntPtr.Zero, Game.Window, fileFilters, fileFilters.Length, null, false);
     }
 }

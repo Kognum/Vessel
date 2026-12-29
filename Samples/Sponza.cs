@@ -25,21 +25,19 @@ using SDL3;
 using Vessel;
 using Vessel.Assets;
 using Vessel.Components;
-using Vessel.Helper;
 using Vessel.Servers;
 using Vessel.Servers.Graphics;
-var entryPointDir = AppContext.GetData("EntryPointFileDirectoryPath")! as string ?? "";
 
 const float mouseSensitivity = 0.15f;
 const float moveSpeed = 5f;
 const float sprintMultiplier = 3f;
 
 // Load Map
-string map = Path.Combine(entryPointDir, "Resources", "map_sponza.glb");
+var map = AssetManager.LoadRaw("map_sponza.glb");
 var world = GltfReader.Load(map);
 
 // Setup Environment
-string skybox = Path.Combine(entryPointDir, "Resources", "skybox_day.exr");
+var skybox = AssetManager.LoadRaw("skybox_day.exr");
 world.Environment.BackgroundTexture = ExrReader.Load(skybox);
 world.Environment.AmbientLightSource = AmbientLightSource.Sky;
 

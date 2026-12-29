@@ -7,20 +7,14 @@ public static class OggReader
 {
     private static ReadOnlySpan<byte> VorbisIdHeader => [0x01, (byte)'v', (byte)'o', (byte)'r', (byte)'b', (byte)'i', (byte)'s'];
 
-    public static AudioClip Load(string path)
+    public static AudioClip Load(byte[] data, string name = "")
     {
-        if (!File.Exists(path))
-            throw new FileNotFoundException($"OGG file not found: '{path}'.", path);
-
-        byte[] data = File.ReadAllBytes(path);
         if (data.Length < 4 ||
             data[0] != (byte)'O' ||
             data[1] != (byte)'g' ||
             data[2] != (byte)'g' ||
             data[3] != (byte)'S')
-        {
-            throw new InvalidDataException($"Invalid headers in OGG file: '{path}'.");
-        }
+            throw new InvalidDataException($"Invalid headers in OGG file: '{name}'.");
 
         int channels = 0;
         int sampleRate = 0;
@@ -35,8 +29,7 @@ public static class OggReader
 
         return new AudioClip
         {
-            Name = Path.GetFileName(path),
-            FilePath = path,
+            Name = Path.GetFileName(name),
             Data = data,
             Channels = channels,
             SampleRate = sampleRate

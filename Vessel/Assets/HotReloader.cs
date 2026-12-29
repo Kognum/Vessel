@@ -18,18 +18,19 @@ public static class HotReloader
     }
     private static readonly Dictionary<string, WatchedEntry> _watchedPaths = new();
 
-    public static void WatchFor(string path, Action<string> onReload)
+    public static void WatchFor(string virtualPath, Action<byte[]> onReload)
     {
-        var info = new FileInfo(path);
-        if (info.Exists)
-        {
-            _watchedPaths.Add(path, new WatchedEntry(onReload, info.LastWriteTimeUtc, info.Length));
-            onReload(path);
-        }
-        else
-        {
-            throw new FileNotFoundException(path);
-        }
+        onReload(AssetManager.LoadRaw(virtualPath));
+
+        string? diskPath = AssetManager.GetDiskPath(virtualPath);
+        if (diskPath is null)
+            return;
+
+        var info = new FileInfo(diskPath);
+        _watchedPaths[diskPath] = new WatchedEntry(
+            _ => onReload(AssetManager.LoadRaw(virtualPath)),
+            info.LastWriteTimeUtc,
+            info.Length);
     }
 
     public static void Cleanup() => _watchedPaths.Clear();

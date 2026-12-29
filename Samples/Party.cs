@@ -24,7 +24,6 @@ using Vessel.Helper;
 using Vessel.Servers;
 using Vessel.Servers.Graphics;
 using Environment = Vessel.Servers.Graphics.Environment;
-var entryPointDir = AppContext.GetData("EntryPointFileDirectoryPath")! as string ?? "";
 
 // Presets
 GltfReader.Presets.Environments.Add("default", new Environment
@@ -33,14 +32,13 @@ GltfReader.Presets.Environments.Add("default", new Environment
     AmbientLightSource = AmbientLightSource.Color,
 });
 
-string music = Path.Combine(entryPointDir, "Resources", "audio_party.ogg");
+var music = AssetManager.LoadRaw("audio_party.ogg");
 GltfReader.Presets.AudioClips.Add("party", OggReader.Load(music));
 
 // Map
 GraphicsServer.TextureFiltering = SDL.GPUFilter.Nearest;
-string map = Path.Combine(entryPointDir, "Resources", "map_party.glb");
-HotReloader.WatchFor(map, onReload: 
-    (path) => Game.CurrentWorld = GltfReader.Load(path));
+HotReloader.WatchFor("map_party.glb",
+    (data) => Game.CurrentWorld = GltfReader.Load(data));
 
 // Setup
 Game.CurrentWorld.AddSystem(at: CallbackType.Startup, (world) => {

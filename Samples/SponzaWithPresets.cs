@@ -22,18 +22,16 @@ using SDL3;
 using Vessel;
 using Vessel.Assets;
 using Vessel.Components;
-using Vessel.Helper;
 using Vessel.Servers;
 using Vessel.Servers.Graphics;
 using Environment = Vessel.Servers.Graphics.Environment;
-var entryPointDir = AppContext.GetData("EntryPointFileDirectoryPath")! as string ?? "";
 
 const float mouseSensitivity = 0.15f;
 const float moveSpeed = 5f;
 const float sprintMultiplier = 3f;
 
 // Setup Environment
-string skybox = Path.Combine(entryPointDir, "Resources", "skybox_day.exr");
+var skybox = AssetManager.LoadRaw("skybox_day.exr");
 GltfReader.Presets.Environments.Add("default", new Environment
 {
     BackgroundTexture = ExrReader.Load(skybox),
@@ -90,8 +88,7 @@ GltfReader.Presets.Prefabs.Add("flycam", [
 ]);
 
 // Load Map
-string map = Path.Combine(entryPointDir, "Resources", "map_sponza_with_presets.glb");
-HotReloader.WatchFor(map, onReload: 
-    (path) => Game.CurrentWorld = GltfReader.Load(path));
+HotReloader.WatchFor("map_sponza_with_presets.glb", onReload:
+    (data) => Game.CurrentWorld = GltfReader.Load(data));
 
 Game.Run();

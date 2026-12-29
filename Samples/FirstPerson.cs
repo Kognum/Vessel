@@ -21,12 +21,10 @@ using Vessel;
 using Vessel.Assets;
 using Vessel.Components;
 using Vessel.Core;
-using Vessel.Helper;
 using Vessel.Servers;
 using Vessel.Servers.Graphics;
 using Vessel.Servers.Physics;
 using Environment = Vessel.Servers.Graphics.Environment;
-var entryPointDir = AppContext.GetData("EntryPointFileDirectoryPath")! as string ?? "";
 
 const float mouseSensitivity = 0.15f;
 const float walkSpeed = 8f;
@@ -39,14 +37,13 @@ const float standingHeight = 2.2f;
 const float crouchHeight = 1.6f;
 
 // Setup Environment
-string skybox = Path.Combine(entryPointDir, "Resources", "skybox_day.exr");
+var skybox = AssetManager.LoadRaw("skybox_day.exr");
 var environment = new Environment
 {
     BackgroundTexture = ExrReader.Load(skybox),
     AmbientLightSource = AmbientLightSource.Sky,
 };
 GltfReader.Presets.Environments.Add("default", environment);
-
 
 // Setup Character Controller
 var prefab = new World();
@@ -129,8 +126,7 @@ GltfReader.Presets.Prefabs.Add("firstperson", prefab);
 
 // Load Map
 GraphicsServer.TextureFiltering = SDL.GPUFilter.Nearest;
-string map = Path.Combine(entryPointDir, "Resources", "map_de_dust2.glb");
-HotReloader.WatchFor(map, onReload: 
-    (path) => Game.CurrentWorld = GltfReader.Load(path));
+HotReloader.WatchFor("map_de_dust2.glb", onReload:
+    (data) => Game.CurrentWorld = GltfReader.Load(data));
 
 Game.Run();

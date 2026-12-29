@@ -40,7 +40,7 @@ public static partial class GltfReader
 
         if (presets.Prefabs.TryGetWorld(prefabKey, out var prefabWorld))
         {
-            world.MergeFrom(prefabWorld, asChildOf: entity);
+            world.Merge(prefabWorld, asChildOf: entity);
         }
         else if (presets.Prefabs.TryGetComponents(prefabKey, out var prefabComponents))
         {

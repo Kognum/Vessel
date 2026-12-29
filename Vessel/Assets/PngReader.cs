@@ -6,12 +6,9 @@ namespace Vessel.Assets;
 
 public static class PngReader
 {
-    public static CpuTexture Load(string path)
+    public static CpuTexture Load(byte[] data, string name = "")
     {
-        if (!File.Exists(path))
-            throw new FileNotFoundException($"PNG file not found: '{path}'.", path);
-
-        using var image = Image.Load<Rgba32>(path);
+        using var image = Image.Load<Rgba32>(data.AsSpan());
         int width = image.Width;
         int height = image.Height;
         byte[] rgbaBytes = new byte[checked(width * height * 4)];
@@ -20,7 +17,7 @@ public static class PngReader
 
         return new CpuTexture
         {
-            Name = Path.GetFileName(path),
+            Name = Path.GetFileName(name),
             Width = width,
             Height = height,
             Rgba8Data = rgbaBytes,

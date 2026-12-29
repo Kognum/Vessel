@@ -8,41 +8,38 @@ namespace Vessel.Assets;
 
 public static class ExrReader
 {
-    public static CpuTexture Load(string path)
+    public static CpuTexture Load(byte[] data, string name = "")
     {
-        if (File.Exists(path))
+        try
         {
-            try
+            using var image = Image.Load<RgbaVector>(data.AsSpan());
+            int width = image.Width;
+            int height = image.Height;
+            float[] floatPixels = new float[width * height * 4];
+
+            image.CopyPixelDataTo(MemoryMarshal.Cast<float, RgbaVector>(floatPixels.AsSpan()));
+
+            for (int i = 0; i < floatPixels.Length; i++)
             {
-                using var image = Image.Load<RgbaVector>(path);
-                int width = image.Width;
-                int height = image.Height;
-                float[] floatPixels = new float[width * height * 4];
-
-                image.CopyPixelDataTo(MemoryMarshal.Cast<float, RgbaVector>(floatPixels.AsSpan()));
-
-                for (int i = 0; i < floatPixels.Length; i++)
-                {
-                    if (!float.IsFinite(floatPixels[i]))
-                        floatPixels[i] = 0f;
-                }
-
-                return new CpuTexture
-                {
-                    Name = Path.GetFileName(path),
-                    Width = width,
-                    Height = height,
-                    Rgba32FloatData = floatPixels,
-                    FlipY = false
-                };
+                if (!float.IsFinite(floatPixels[i]))
+                    floatPixels[i] = 0f;
             }
-            catch (Exception ex)
+
+            return new CpuTexture
             {
-                Log.Warning($"Failed to load EXR '{path}': {ex.Message}. Using procedural sky fallback.");
-            }
+                Name = Path.GetFileName(name),
+                Width = width,
+                Height = height,
+                Rgba32FloatData = floatPixels,
+                FlipY = false
+            };
+        }
+        catch (Exception ex)
+        {
+            Log.Warning($"Failed to load EXR '{name}': {ex.Message}. Using procedural sky fallback.");
+            return CreateFallbackSky(Path.GetFileName(name));
         }
 
-        return CreateFallbackSky(Path.GetFileName(path));
     }
 
     private static CpuTexture CreateFallbackSky(string name)

@@ -194,7 +194,7 @@ namespace Vessel.Core
         public string GetEntityPath(Entity entity, Entity relativeTo = 0) =>
             HierarchyComponent.GetPath(this, entity, relativeTo);
 
-        public List<Entity> MergeFrom(World source, Entity? asChildOf = null)
+        public List<Entity> Merge(World source, Entity? asChildOf = null)
         {
             var roots = new List<Entity>();
             if (ReferenceEquals(source, this) || source.AliveEntities.Count == 0)

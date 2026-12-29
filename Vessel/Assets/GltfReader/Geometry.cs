@@ -200,7 +200,7 @@ public static partial class GltfReader
             {
                 string uri = uriProp.GetString() ?? "";
                 name = uri;
-                rawBytes = ReadUriBytes(uri, ctx.BaseDir, allowMissing: true);
+                rawBytes = ReadUriBytes(uri);
             }
             else if (imgJson.TryGetProperty("bufferView", out var bvProp))
             {
@@ -269,7 +269,7 @@ public static partial class GltfReader
         {
             string uri = uriProp.GetString() ?? "";
             name = uri;
-            rawBytes = ReadUriBytes(uri, ctx.BaseDir, allowMissing: true);
+            rawBytes = ReadUriBytes(uri);
         }
         else if (imgJson.TryGetProperty("bufferView", out var bvProp))
         {

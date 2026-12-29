@@ -112,7 +112,8 @@ public static unsafe partial class Inspector
                 if (list.Length == 0) return; 
 
                 var file = list[0];
-                Game.CurrentWorld.Environment.BackgroundTexture = ExrReader.Load(file);
+                var data = File.ReadAllBytes(file);
+                Game.CurrentWorld.Environment.BackgroundTexture = ExrReader.Load(data, file);
             });
         
             var fileFilters = new SDL.DialogFileFilter[] { new("EXR File", "exr") };
@@ -145,7 +146,8 @@ public static unsafe partial class Inspector
                 if (list.Length == 0) return; 
 
                 var file = list[0];
-                Game.CurrentWorld.Environment.ColorGradingLut = PngReader.Load(file);
+                var data = File.ReadAllBytes(file);
+                Game.CurrentWorld.Environment.ColorGradingLut = PngReader.Load(data, file);
             });
         
             var fileFilters = new SDL.DialogFileFilter[] { new("PNG File", "png") };
