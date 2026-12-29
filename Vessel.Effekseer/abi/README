@@ -1,0 +1,41 @@
+PREREQ.
+- CMake 3.16+
+- (LINUX ONLY) clang++
+- (WINDOWS ONLY) MSVC
+- EffekseerForCpp 1.80.8 static libraries IN ../runtimes/<rid>/native/
+  - (LINUX ONLY) libEffekseer.a, libEffekseerRendererCommon.a
+  - (WINDOWS ONLY) Effekseer.lib, EffekseerRendererCommon.lib
+- EffekseerForCpp headers in ./inc/ (including internal headers required by EffekseerRendererCommon: EffekseerRendererFlags.h, Effekseer/Material/*, Effekseer/Model/Effekseer.SplineGenerator.h, Effekseer/Model/Effekseer.ProceduralModelGenerator.h, Effekseer/Model/Effekseer.ProceduralModelParameter.h, Effekseer/Utils/Effekseer.BinaryVersion.h)
+
+COMPILE (always run on repository root)
+(LINUX)
+cmake -S Vessel.Effekseer/abi -B build/effekseer_c -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=/usr/bin/clang++
+cmake --build build/effekseer_c
+rm -rf build
+
+(WINDOWS)
+cmake -S Vessel.Effekseer/abi -B build/effekseer_c -A x64 -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
+cmake --build build/effekseer_c --config Release
+rmdir /s /q build
+
+(CROSS COMPILING *WINDOWS* FROM LINUX)
+(first download xwin from https://github.com/Jake-Shadle/xwin/releases)
+xwin --accept-license splat --output ~/.xwin
+cmake -S Vessel.Effekseer/abi -B build/effekseer_c_win -G Ninja \
+  -DCMAKE_SYSTEM_NAME=Windows \
+  -DCMAKE_SYSTEM_PROCESSOR=x86_64 \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded \
+  -DCMAKE_CXX_COMPILER=clang-cl \
+  -DCMAKE_LINKER=lld-link \
+  -DCMAKE_CXX_COMPILER_TARGET=x86_64-pc-windows-msvc \
+  -DCMAKE_CXX_FLAGS="/EHsc /MT /imsvc $HOME/.xwin/crt/include /imsvc $HOME/.xwin/sdk/include/ucrt /imsvc $HOME/.xwin/sdk/include/um /imsvc $HOME/.xwin/sdk/include/shared" \
+  -DCMAKE_EXE_LINKER_FLAGS="/libpath:$HOME/.xwin/crt/lib/x86_64 /libpath:$HOME/.xwin/sdk/lib/um/x86_64 /libpath:$HOME/.xwin/sdk/lib/ucrt/x86_64" \
+  -DCMAKE_SHARED_LINKER_FLAGS="/libpath:$HOME/.xwin/crt/lib/x86_64 /libpath:$HOME/.xwin/sdk/lib/um/x86_64 /libpath:$HOME/.xwin/sdk/lib/ucrt/x86_64"
+cmake --build build/effekseer_c_win
+rm -rf build
+
+NOTES
+- The built binary is written directly to Vessel.Effekseer/runtimes/<rid>/native/(lib)effekseer_c(.so/.dll)
+- Vessel.Effekseer.csproj does not run CMake automatically on dotnet build. Rebuild effekseer_c manually whenever effekseer_c.h or effekseer_c.cpp changes.
+- Vessel.Effekseer.csproj copies everything under runtimes/**/* to the build output directory.

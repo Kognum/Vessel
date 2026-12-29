@@ -9,7 +9,7 @@
   ::::    :: :::: :::: ::  :::: ::   :: ::::  :: ::::
    :     : :: ::  :: : :   :: : :   : :: ::  : :: : :
    
-Bring-Your-Own-Editor Style CPU-Bound Declarative ECS Game Engine, aimed at being as straightforward, streamlined and modern as possible. Powered by C#, SDL3, Box3D and FMOD.
+Bring-Your-Own-Editor Style CPU-Bound Declarative ECS Game Engine, aimed at being as straightforward, streamlined and modern as possible. Powered by C#, SDL3, Box3D and FMOD, Effekseer and RmlUi.
 Check /Samples to see how it works.
 
 WHY?
@@ -19,3 +19,14 @@ WHY?
 - Powered by C#, SDL3, Box3d and FMOD: I wanted to depend only on established libraries, C# makes it easy by having an big ecosystem, easy memory management and easy multiplatform tooling (via NativeAOT).
 
 https://kognum.com/
+
+TODO
+- (URGENT) Replace Box3D with Jolt.
+- (URGENT, small) Replace StbImageSharp with StbImageNext
+- Saving/Loading World State.
+  - Need to block sibling entities with duplicated name first.
+- Add Compressed and Encrypted ZIP archive reading in AssetManager.
+- Improve the World Inspector, make custom types more readable and maybe make fields editable.
+- SSR, if i find a good enough algorithm variant.
+- Volumetric Fog, global and local, needs to be cheap.
+- Better Hot Reloading, scene tree diffs maybe? no clue on how to implement this with the current architecture.
