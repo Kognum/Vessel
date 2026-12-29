@@ -18,9 +18,14 @@
         <PackageReference Include="Box3D" Version="0.1.0.20261216" />
         
         <ProjectReference Include="../Vessel.FMOD/Vessel.FMOD.csproj" />
+        <ProjectReference Include="../Vessel.RmlUi/Vessel.RmlUi.csproj" />
     </ItemGroup>
     <ItemGroup Condition="'$(Configuration)' == 'Debug'">
         <PackageReference Include="ImGui.NET" Version="1.91.6.1" />
+    </ItemGroup>
+
+    <ItemGroup Condition="'$(SkipShaderCompilation)' == 'true'">
+        <EmbeddedResource Include="Shaders/Compiled/**/*" LogicalName="Vessel.Shaders.%(Filename)%(Extension)" />
     </ItemGroup>
 
     <Target Name="CompileShaders" BeforeTargets="AssignTargetPaths" Condition="'$(SkipShaderCompilation)' != 'true'">
@@ -42,6 +47,9 @@
     </ItemGroup>
     <ItemGroup> <!-- For GI, Blue Noise Texture -->
         <EmbeddedResource Include="Servers/Graphics/Gi/Resources/blue_noise.png" LogicalName="Vessel.Resources.blue_noise.png" />
+    </ItemGroup>
+    <ItemGroup> <!-- For UI, Default Fonts -->
+        <EmbeddedResource Include="Servers/Ui/Resources/*.ttf" LogicalName="Vessel.Resources.%(Filename)%(Extension)" />
     </ItemGroup>
     
 </Project>

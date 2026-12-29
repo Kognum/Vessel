@@ -23,6 +23,7 @@ public static partial class Game
                 PhysicsServer.DisposeWorldResources();
                 AnimationServer.DisposeWorldResources();
                 AudioServer.DisposeWorldResources();
+                UiServer.DisposeWorldResources();
             }
             field = value;
             if (_engineReady) CurrentWorld.RunSystems(CallbackType.Startup);
@@ -38,6 +39,7 @@ public static partial class Game
         GraphicsServer.Initialize(Window);
         PhysicsServer.Initialize();
         AudioServer.Initialize();
+        UiServer.Initialize(GraphicsServer.Context);
 #if DEBUG
         Inspector.Initialize(GraphicsServer.Context);
 #endif
@@ -54,6 +56,7 @@ public static partial class Game
 #if DEBUG
         Inspector.Cleanup();
 #endif
+        UiServer.Cleanup();
         AnimationServer.Cleanup();
         AudioServer.Cleanup();
         GraphicsServer.Cleanup();
@@ -76,6 +79,7 @@ public static partial class Game
 #if DEBUG
         Inspector.ProcessEvent(e);
 #endif
+        UiServer.ProcessEvent(e);
         InputServer.ProcessEvent(e);
         CurrentWorld.RunSystems(CallbackType.Input);
     }
@@ -102,6 +106,7 @@ public static partial class Game
         UpdateAnimations(deltaTime);
         UpdatePhysics(deltaTime);
         UpdateAudio(deltaTime);
+        UiServer.Update(deltaTime);
         UpdateRendering();
 
         PaceFrame(elapsedTime);

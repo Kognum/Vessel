@@ -349,12 +349,15 @@ public static partial class GraphicsServer
         DrawColorCorrection(in frame);
         DrawAntiAliasing(in frame);
         DrawUpscale(in frame);
+
+        UiServer.Render(frame.Command, frame.Swapchain, frame.Width, frame.Height);
         
 #if DEBUG
         Inspector.Render(frame.Command, frame.Swapchain, frame.Width, frame.Height);
 #endif
 
         Assert.SdlCondition(SDL.SubmitGPUCommandBuffer(frame.Command));
+        UiServer.PostRender();
     }
 
     private static unsafe void DrawGBuffer(in Frame frame)

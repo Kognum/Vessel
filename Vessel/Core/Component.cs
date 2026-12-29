@@ -144,6 +144,10 @@ public class ComponentPool<T> : IComponentPool
                 AudioServer.ResetAudioResources(ref audio);
                 copy = (T)audio;
                 break;
+            case UiPageComponent ui:
+                UiServer.ResetPageResources(ref ui);
+                copy = (T)(object)ui;
+                break;
             case SkinComponent skin:
                 skin.InvalidateCache();
                 copy = (T)(object)skin;
@@ -192,6 +196,9 @@ public class ComponentPool<T> : IComponentPool
                 break;
             case IAudioPlayerComponent audio:
                 AudioServer.DisposeAudioResources(ref audio);
+                break;
+            case UiPageComponent ui:
+                UiServer.DisposePageResources(ref ui);
                 break;
             case ScriptComponent removedScript:
                 if (_world.IsReady)
