@@ -2,11 +2,10 @@ using System.Numerics;
 using System.Reflection;
 using ImGuiNET;
 using Vessel.Components;
-using Vessel.Servers;
 
-namespace Vessel.Helper;
+namespace Vessel.Servers;
 
-public static unsafe partial class Inspector
+public static unsafe partial class InspectorServer
 {
     public static List<String> CustomInfo = new ();
     

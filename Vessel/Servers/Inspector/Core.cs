@@ -3,12 +3,12 @@
 using System.Numerics;
 using ImGuiNET;
 using SDL3;
-using Vessel.Servers;
+using Vessel.Helper;
 using Vessel.Servers.Graphics;
 
-namespace Vessel.Helper;
+namespace Vessel.Servers;
 
-public static unsafe partial class Inspector
+public static unsafe partial class InspectorServer
 {
     private static GraphicsContext? _ctx;
     private static IntPtr _imguiContext;
@@ -431,7 +431,15 @@ public static unsafe partial class Inspector
         io.DeltaTime = dt > 0.0f ? dt : (1.0f / 60.0f);
 
         ImGui.NewFrame();
-        Draw(io);
+        
+        DrawMenuBar(io);
+        DrawStatusBar(io);
+        
+        DrawSettings(io);
+        DrawInspector(io);
+        DrawLogger(io);
+        DrawMonitor(io);
+        
         ImGui.Render();
         UpdateTextInput(io);
 

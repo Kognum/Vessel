@@ -4,9 +4,9 @@ using ImGuiNET;
 using Vessel.Components;
 using Vessel.Core;
 
-namespace Vessel.Helper;
+namespace Vessel.Servers;
 
-public static unsafe partial class Inspector
+public static unsafe partial class InspectorServer
 {
     private static bool _showInspector = false;
     

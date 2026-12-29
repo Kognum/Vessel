@@ -1,9 +1,9 @@
 using System.Numerics;
 using ImGuiNET;
 
-namespace Vessel.Helper;
+namespace Vessel.Servers;
 
-public static unsafe partial class Inspector
+public static unsafe partial class InspectorServer
 {
     private static bool _showMonitor = false;
     

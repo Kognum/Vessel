@@ -1,9 +1,10 @@
 using System.Numerics;
 using ImGuiNET;
+using Vessel.Helper;
 
-namespace Vessel.Helper;
+namespace Vessel.Servers;
 
-public static unsafe partial class Inspector
+public static unsafe partial class InspectorServer
 {
     private static bool _showLogger = false;
     private static void DrawLogger(ImGuiIOPtr io)

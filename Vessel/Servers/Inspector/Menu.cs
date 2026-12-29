@@ -1,10 +1,11 @@
 using ImGuiNET;
 using SDL3;
 using Vessel.Assets;
+using Vessel.Helper;
 
-namespace Vessel.Helper;
+namespace Vessel.Servers;
 
-public static unsafe partial class Inspector
+public static unsafe partial class InspectorServer
 {
     public static Dictionary<string, Action> CustomActions = new ();
     
@@ -17,6 +18,7 @@ public static unsafe partial class Inspector
             if (ImGui.MenuItem("INSPECTOR")) _showInspector = !_showInspector;
             if (ImGui.MenuItem("LOGGER")) _showLogger = !_showLogger;
             if (ImGui.MenuItem("MONITOR")) _showMonitor = !_showMonitor;
+            // if (ImGui.MenuItem("UI DEBUGGER")) UiServer.DebuggerVisible = !UiServer.DebuggerVisible; // barely useful
 
             if (CustomActions.Count > 0)
             {

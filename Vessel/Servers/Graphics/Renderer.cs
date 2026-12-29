@@ -353,7 +353,7 @@ public static partial class GraphicsServer
         UiServer.Render(frame.Command, frame.Swapchain, frame.Width, frame.Height);
         
 #if DEBUG
-        Inspector.Render(frame.Command, frame.Swapchain, frame.Width, frame.Height);
+        InspectorServer.Render(frame.Command, frame.Swapchain, frame.Width, frame.Height);
 #endif
 
         Assert.SdlCondition(SDL.SubmitGPUCommandBuffer(frame.Command));

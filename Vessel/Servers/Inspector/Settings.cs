@@ -2,12 +2,12 @@ using System.Numerics;
 using ImGuiNET;
 using SDL3;
 using Vessel.Assets;
-using Vessel.Servers;
+using Vessel.Helper;
 using Vessel.Servers.Graphics;
 
-namespace Vessel.Helper;
+namespace Vessel.Servers;
 
-public static unsafe partial class Inspector
+public static unsafe partial class InspectorServer
 {
     private static bool _showSettings = false;
     

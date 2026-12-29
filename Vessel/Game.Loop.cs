@@ -41,7 +41,7 @@ public static partial class Game
         AudioServer.Initialize();
         UiServer.Initialize(GraphicsServer.Context);
 #if DEBUG
-        Inspector.Initialize(GraphicsServer.Context);
+        InspectorServer.Initialize(GraphicsServer.Context);
 #endif
         _engineReady = true;
         
@@ -54,7 +54,7 @@ public static partial class Game
         
         _engineReady = false;
 #if DEBUG
-        Inspector.Cleanup();
+        InspectorServer.Cleanup();
 #endif
         UiServer.Cleanup();
         AnimationServer.Cleanup();
@@ -77,7 +77,7 @@ public static partial class Game
         if ((SDL.EventType)e.Type == SDL.EventType.Quit) Game.Quit();
         
 #if DEBUG
-        Inspector.ProcessEvent(e);
+        InspectorServer.ProcessEvent(e);
 #endif
         UiServer.ProcessEvent(e);
         InputServer.ProcessEvent(e);
