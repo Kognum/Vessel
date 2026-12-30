@@ -65,13 +65,7 @@ public static partial class GraphicsServer
         {
             var materials = new MaterialData[mesh.Materials.Length];
             for (int i = 0; i < mesh.Materials.Length; i++)
-            {
-                materials[i] = mesh.Materials[i];
-                materials[i].GpuDiffuseTexture = null;
-                materials[i].GpuNormalTexture = null;
-                materials[i].GpuMetallicRoughnessTexture = null;
-                materials[i].GpuEmissiveTexture = null;
-            }
+                materials[i] = mesh.Materials[i].CloneWithoutGpuResources();
             mesh.Materials = materials;
         }
     }

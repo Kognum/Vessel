@@ -17,6 +17,7 @@ public static partial class AnimationServer
     internal static void ResetAnimationResources(ref AnimationPlayerComponent player)
     {
         player.Clips = new Dictionary<string, AnimationClip>(player.Clips);
+        player.AutoplayConsumed = false;
         player.InvalidateCache();
     }
     internal static void DisposeAnimationResources(ref AnimationPlayerComponent player) => player.InvalidateCache();
@@ -34,6 +35,14 @@ public static partial class AnimationServer
         {
             Entity owner = pool.DenseToEntity[i];
             ref var player = ref pool.Dense[i];
+
+            if (!string.IsNullOrEmpty(player.Autoplay) && !player.AutoplayConsumed)
+            {
+                if (!string.IsNullOrEmpty(player.CurrentClip))
+                    player.AutoplayConsumed = true;
+                else if (player.Clips.ContainsKey(player.Autoplay))
+                    player.Play(player.Autoplay);
+            }
 
             if (!player.Playing || string.IsNullOrEmpty(player.CurrentClip))
                 continue;

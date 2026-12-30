@@ -58,7 +58,8 @@ public class GltfReaderPresets
 public static partial class GltfReader
 {
     private const string PrefabPrefix = "PREFAB:";
-    private const string NoclipPrefix = "NOCLIP";
+    private const string NoclipPrefix = "NOCLIP_";
+    private const string AutoplayPrefix = "AUTOPLAY_";
 
     public static GltfReaderPresets Presets { get; } = new();
 

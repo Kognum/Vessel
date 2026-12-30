@@ -177,6 +177,7 @@ public static partial class GltfReader
         {
             var group = groups[g];
             var clips = new Dictionary<string, AnimationClip>();
+            string autoplayClip = "";
 
             for (int c = 0; c < group.Clips.Count; c++)
             {
@@ -200,13 +201,20 @@ public static partial class GltfReader
                     Duration = parsed.Duration,
                     Tracks = resolvedTracks
                 };
+
+                if (string.IsNullOrEmpty(autoplayClip) &&
+                    clipName.StartsWith(AutoplayPrefix, StringComparison.Ordinal))
+                {
+                    autoplayClip = clipName;
+                }
             }
 
             Entity playerEntity = world.AddEntity("AnimationPlayer", asChildOf: group.Lca);
             world.AddComponent(playerEntity, new AnimationPlayerComponent
             {
                 RootPath = "..",
-                Clips = clips
+                Clips = clips,
+                Autoplay = autoplayClip
             });
         }
     }

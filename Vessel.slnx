@@ -1,6 +1,20 @@
 <Solution>
+
   <Project Path="Vessel.Effekseer/Vessel.Effekseer.csproj" />
   <Project Path="Vessel.FMOD/Vessel.FMOD.csproj" />
   <Project Path="Vessel.RmlUi/Vessel.RmlUi.csproj" />
+  
   <Project Path="Vessel/Vessel.csproj" />
+  
+  <Folder Name="/Samples/">
+
+    <File Path="Samples/Sponza.cs" />
+    <File Path="Samples/SponzaWithPresets.cs" />
+    <File Path="Samples/FirstPerson.cs" />
+    <File Path="Samples/Party.cs" />
+    
+    <Project Path="Samples/Arena/Arena.csproj" />
+  
+  </Folder>
+
 </Solution>

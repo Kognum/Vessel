@@ -9,6 +9,7 @@ public struct AnimationPlayerComponent
     public string RootPath = "..";
     public Dictionary<string, AnimationClip> Clips = new();
     public string CurrentClip = "";
+    public string Autoplay = "";
     public float Time = 0f;
     public float Speed = 1f;
     public bool Playing = true;
@@ -26,6 +27,7 @@ public struct AnimationPlayerComponent
     internal Entity[]? CachedTargets;
     internal AnimationClip? CachedPrevClip;
     internal Entity[]? CachedPrevTargets;
+    internal bool AutoplayConsumed = false;
 
     public AnimationPlayerComponent() { }
 
@@ -35,6 +37,8 @@ public struct AnimationPlayerComponent
     {
         if (!Clips.ContainsKey(clipName))
             return;
+
+        AutoplayConsumed = true;
 
         bool isSameClip = CurrentClip == clipName;
         if (isSameClip && !restart)
@@ -72,6 +76,7 @@ public struct AnimationPlayerComponent
     public void Stop(bool resetTime = true)
     {
         Playing = false;
+        AutoplayConsumed = true;
         if (resetTime)
             Time = 0f;
 
@@ -83,7 +88,11 @@ public struct AnimationPlayerComponent
         CachedPrevTargets = null;
     }
 
-    public void Pause() => Playing = false;
+    public void Pause()
+    {
+        Playing = false;
+        AutoplayConsumed = true;
+    }
 
     public void Resume()
     {

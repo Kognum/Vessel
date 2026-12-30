@@ -25,6 +25,7 @@ TODO
 - (URGENT, small) Replace StbImageSharp with StbImageNex
 - Billboard spatial sprites and texts.
 - Animation blending and maybe animation state machines (probably best to find a single centralized declarative way to do state machines and plug animations into that).
+- Tweens
 - Improve the World Inspector, make custom types more readable and maybe make fields editable.
 - Update Vessel.FMOD to at least 2.02.36
 - Saving/Loading World State.
