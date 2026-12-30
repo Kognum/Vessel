@@ -18,8 +18,6 @@
 using SDL3;
 using Vessel;
 using Vessel.Assets;
-using Vessel.Components;
-using Vessel.Core;
 using Vessel.Helper;
 using Vessel.Servers;
 using Vessel.Servers.Graphics;
@@ -39,13 +37,5 @@ GltfReader.Presets.AudioClips.Add("party", OggReader.Load(music));
 GraphicsServer.TextureFiltering = SDL.GPUFilter.Nearest;
 HotReloader.WatchFor("map_party.glb",
     (data) => Game.CurrentWorld = GltfReader.Load(data));
-
-// Setup
-Game.CurrentWorld.AddSystem(at: CallbackType.Startup, (world) => {
-    world.GetComponent<AnimationPlayerComponent>("Empty/AnimationPlayer").Play("EmptyAction");
-    world.GetComponent<AnimationPlayerComponent>("Point/AnimationPlayer").Play("PointAction");
-    world.GetComponent<AnimationPlayerComponent>("Point.001/AnimationPlayer").Play("Point.001Action");
-    world.GetComponent<AnimationPlayerComponent>("Skinned Mesh 18/root/AnimationPlayer").Play("Dance_Simple");
-});
 
 Game.Run();
