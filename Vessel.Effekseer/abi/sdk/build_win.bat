@@ -1,4 +1,7 @@
 @echo off
+setlocal
+
+set "SCRIPT_DIR=%~dp0"
 
 echo Preset numbers for building Effekseer for cpp:
 echo [1] Visual Studio 2017(x86)
@@ -98,19 +101,22 @@ echo - enable_vulkan: %enable_vulkan%
 echo - enable_rtdll: %enable_rtdll%
 echo ------------------------------------
 
-mkdir build_%generate_dir%
-cd build_%generate_dir%
-cmake -G %generator% -A %platform% -DCMAKE_BUILD_TYPE=Release -DBUILD_GL=OFF -DBUILD_VULKAN=OFF -DBUILD_DX9=OFF -DBUILD_DX11=OFF -DBUILD_DX12=OFF -DBUILD_METAL=OFF -DBUILD_EXAMPLES=OFF -DUSE_OPENAL=OFF -DUSE_MSVC_RUNTIME_LIBRARY_DLL=OFF -DCMAKE_INSTALL_PREFIX=../install_%generate_dir% ..
+set "BUILD_DIR=%SCRIPT_DIR%.build_%generate_dir:"=%"
+set "INSTALL_DIR=%SCRIPT_DIR%install_%generate_dir:"=%"
+
+cmake -S "%SCRIPT_DIR%." -B "%BUILD_DIR%" -G %generator% -A %platform% -DCMAKE_BUILD_TYPE=Release -DBUILD_GL=OFF -DBUILD_VULKAN=OFF -DBUILD_DX9=OFF -DBUILD_DX11=OFF -DBUILD_DX12=OFF -DBUILD_METAL=OFF -DBUILD_EXAMPLES=OFF -DUSE_OPENAL=OFF -DUSE_MSVC_RUNTIME_LIBRARY_DLL=OFF -DCMAKE_INSTALL_PREFIX="%INSTALL_DIR%"
 if errorlevel 1 goto ERROR
-cmake --build . --config Release --target INSTALL
+cmake --build "%BUILD_DIR%" --config Release --target INSTALL
 if errorlevel 1 goto ERROR
 
+rmdir /s /q "%BUILD_DIR%"
 @echo on
 pause
 exit /b 0
 
 :ERROR
 echo Build failed.
+if exist "%BUILD_DIR%" rmdir /s /q "%BUILD_DIR%"
 @echo on
 pause
 exit /b 1

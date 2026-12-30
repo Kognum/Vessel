@@ -16,17 +16,22 @@ WHY?
 - Bring-Your-Own-Editor: Didn't want the artists in my team to lean a new editor, if they're doing well in Blender, then they should keep using it.
 - CPU-Bound: Making a GPU-Driven renderer is too overkill and hard for most indie games, but i still wanted it to be faster than a classic OOP-focused engine architecture (fair since even Godot prefer using a data oriented design behind it's scene tree). 
 - Declarative ECS: Provides a good middle ground for development speed (code focused, instead of editor focused pipeline) and feature implementation simplicity (like in older engines).
-- Powered by C#, SDL3, Box3d and FMOD: I wanted to depend only on established libraries, C# makes it easy by having an big ecosystem, easy memory management and easy multiplatform tooling (via NativeAOT).
+- Powered by (...): I wanted to depend only on established libraries, C# makes it easy by having an big ecosystem, easy memory management and easy multiplatform tooling (via NativeAOT).
 
 https://kognum.com/
 
 TODO
 - (URGENT) Replace Box3D with Jolt.
-- (URGENT, small) Replace StbImageSharp with StbImageNext
+- (URGENT, small) Replace StbImageSharp with StbImageNex
+- Billboard spatial sprites and texts.
+- Animation blending and maybe animation state machines (probably best to find a single centralized declarative way to do state machines and plug animations into that).
+- Improve the World Inspector, make custom types more readable and maybe make fields editable.
+- Update Vessel.FMOD to at least 2.02.36
 - Saving/Loading World State.
   - Need to block sibling entities with duplicated name first.
 - Add Compressed and Encrypted ZIP archive reading in AssetManager.
-- Improve the World Inspector, make custom types more readable and maybe make fields editable.
 - SSR, if i find a good enough algorithm variant.
-- Volumetric Fog, global and local, needs to be cheap.
+- Volumetric Fog, global and local, needs to be cheap (beware, most cheap implementations require TAA, need to find something else).
 - Better Hot Reloading, scene tree diffs maybe? no clue on how to implement this with the current architecture.
+- Make engine thread safe, will probably require a major (anoying) rewrite.
+  - Needed for async file loading.

@@ -1,3 +1,35 @@
-P/INVOKE BINDING BASED ON Effekseer 1.80.8, MOSTLY AI AUTHORED WITH INTENT ON BEING USED WITH VESSEL EXCLUSIVELY.
+@@@  @@@ @@@@@@@@  @@@@@@   @@@@@@  @@@@@@@@ @@@     
+@@@  @@@ @@@@@@@@ @@@@@@@  @@@@@@@  @@@@@@@@ @@@     
+@@!  @@@ @@!      !@@      !@@      @@!      @@!     
+!@!  @!@ !@!      !@!      !@!      !@!      !@!     
+@!@  !@! @!!!:!   !!@@!!   !!@@!!   @!!!:!   @!!     
+!@!  !!! !!!!!:    !!@!!!   !!@!!!  !!!!!:   !!!     
+:!:  !!: !!:           !:!      !:! !!:      !!:     
+ ::!!:!  :!:          !:!      !:!  :!:       :!:    
+  ::::    :: :::: :::: ::  :::: ::   :: ::::  :: ::::
+   :     : :: ::  :: : :   :: : :   : :: ::  : :: : : .Effekseer
 
-NOTE: SHOULD COMPILE FINE BY JUST RUNNING dotnet build BECUASE IM LEAVING THE BINARIES IN THE REPO, BUT IF YOU TRY TO UPDAGRADE Effekseer YOULL NEED TO GET THE NEW BINARIES BY COMPILLING EffekseerForCpp + UPDATE OUR C ABI SHIM (AT /native) AND COMPILING IT, COMPILE INSTRUCTIONS ARE IN THE SAME FOLDER
+P/Invoke binding based on Effekseer 1.80.8, mostly AI-authored with intent on being used with Vessel exclusively.
+
+Compiles with `dotnet build` directly because prebuilt binaries are commited under runtimes/<rid>/native/
+But if you want to upgrade or replace those binaries, you'll need to:
+  - rebuild `EffekseerForCpp` using the helper scripts in abi/sdk/,
+  - copy the updated static libraries and headers into abi/inc/,
+  - update the C ABI (effekseer_c) in abi/,
+  - and rebuild it with the helper scripts.
+
+PREREQUISITES:
+- CMake 3.16+
+- Linux: clang++
+- Windows: MSVC
+- Windows cross-compiling from Linux: xwin (https://github.com/Jake-Shadle/xwin/releases), clang-cl, lld-link, Ninja
+- EffekseerForCpp library binaries in runtimes/<rid>/native/
+- EffekseerForCpp headers in abi/inc/
+
+NOTES
+- If cross-compiling Windows from Linux, you'll need to first run 'xwin --accept-license splat --output ~/.xwin'
+- If cross-compiling Linux from Windows, just use WSL2 and run the linux build scripts.
+- The built shared library is written directly to Vessel.Effekseer/runtimes/<rid>/native/(lib)effekseer_c(.so/.dll)
+- Vessel.Effekseer.csproj does not run CMake automatically on build. Rebuild effekseer_c manually whenever effekseer_c.h or effekseer_c.cpp changes.
+- Vessel.Effekseer.csproj copies everything under runtimes/**/* to the build output and publish directories.
+- abi/CMakeLists.txt currently configures Linux (`linux-x64`) and Windows (`win-x64`) targets only; macOS is not yet configured there.

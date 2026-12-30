@@ -1,7 +1,11 @@
 set(CMAKE_SYSTEM_NAME Windows)
 set(CMAKE_SYSTEM_PROCESSOR AMD64)
 
-set(XWIN_DIR "$ENV{HOME}/.xwin")
+if(DEFINED ENV{XWIN_DIR} AND NOT "$ENV{XWIN_DIR}" STREQUAL "")
+  set(XWIN_DIR "$ENV{XWIN_DIR}")
+else()
+  set(XWIN_DIR "$ENV{HOME}/.xwin")
+endif()
 
 set(CMAKE_C_COMPILER clang-cl)
 set(CMAKE_CXX_COMPILER clang-cl)

@@ -1,3 +1,34 @@
-P/INVOKE BINDING BASED ON RmlUi 6.3, MOSTLY AI AUTHORED WITH INTENT ON BEING USED WITH VESSEL EXCLUSIVELY.
+@@@  @@@ @@@@@@@@  @@@@@@   @@@@@@  @@@@@@@@ @@@     
+@@@  @@@ @@@@@@@@ @@@@@@@  @@@@@@@  @@@@@@@@ @@@     
+@@!  @@@ @@!      !@@      !@@      @@!      @@!     
+!@!  @!@ !@!      !@!      !@!      !@!      !@!     
+@!@  !@! @!!!:!   !!@@!!   !!@@!!   @!!!:!   @!!     
+!@!  !!! !!!!!:    !!@!!!   !!@!!!  !!!!!:   !!!     
+:!:  !!: !!:           !:!      !:! !!:      !!:     
+ ::!!:!  :!:          !:!      !:!  :!:       :!:    
+  ::::    :: :::: :::: ::  :::: ::   :: ::::  :: ::::
+   :     : :: ::  :: : :   :: : :   : :: ::  : :: : : .RmlUi
 
-NOTE: SHOULD COMPILE FINE BY JUST RUNNING dotnet build BECUASE IM LEAVING THE BINARIES IN THE REPO, BUT IF YOU TRY TO UPDAGRADE RmlUi YOULL NEED TO GET THE NEW BINARIES FROM THE ORIGINAL REPOSITORY + UPDATE OUR C ABI SHIM (AT /native) AND COMPILE IT, COMPILING INSTRUCTIONS ARE IN THE SAME FOLDER
+P/Invoke binding based on RmlUi 6.3, mostly AI-authored with intent on being used with Vessel exclusively.
+
+Compiles with dotnet build directly because prebuilt binaries are committed under runtimes/<rid>/native/
+But if you want to upgrade or replace those binaries, you'll need to:
+  - Obtain the updated binaries and headers from the RmlUi repository,
+  - update the C ABI (rmlui_c) in abi/,
+  - and rebuild it with the helper scripts.
+
+PREREQUISITES:
+- CMake 3.16+
+- Linux: clang++
+- Windows: MSVC
+- Windows cross-compiling from Linux: xwin (https://github.com/Jake-Shadle/xwin/releases), clang-cl, lld-link, Ninja
+- RmlUi library binaries in runtimes/<rid>/native/
+- RmlUi headers in abi/inc/
+
+NOTES
+- If cross-compiling Windows from Linux, you'll need to first run 'xwin --accept-license splat --output ~/.xwin'
+- If cross-compiling Linux from Windows, just use WSL2 and run the linux build scripts.
+- The built shared library is written directly to Vessel.RmlUi/runtimes/<rid>/native/(lib)rmlui_c(.so/.dll)
+- Vessel.RmlUi.csproj does not run CMake automatically on build. Rebuild rmlui_c manually whenever rmlui_c.h or rmlui_c.cpp changes.
+- Vessel.RmlUi.csproj copies everything under runtimes/**/* to the build output and publish directories.
+- abi/CMakeLists.txt currently configures Linux (`linux-x64`) and Windows (`win-x64`) targets only, for now

@@ -1,3 +1,14 @@
-ADAPTED FROM: https://github.com/EXOK/Celeste64/tree/main/Source/AudioUSED WITH VESSEL EXCLUSIVELY
+@@@  @@@ @@@@@@@@  @@@@@@   @@@@@@  @@@@@@@@ @@@     
+@@@  @@@ @@@@@@@@ @@@@@@@  @@@@@@@  @@@@@@@@ @@@     
+@@!  @@@ @@!      !@@      !@@      @@!      @@!     
+!@!  @!@ !@!      !@!      !@!      !@!      !@!     
+@!@  !@! @!!!:!   !!@@!!   !!@@!!   @!!!:!   @!!     
+!@!  !!! !!!!!:    !!@!!!   !!@!!!  !!!!!:   !!!     
+:!:  !!: !!:           !:!      !:! !!:      !!:     
+ ::!!:!  :!:          !:!      !:!  :!:       :!:    
+  ::::    :: :::: :::: ::  :::: ::   :: ::::  :: ::::
+   :     : :: ::  :: : :   :: : :   : :: ::  : :: : : .FMOD
+
+P/Invoke binding based on FMOD 2.02.18 adapted from https://github.com/EXOK/Celeste64/tree/main/Source/Audio with intent on being used with Vessel exclusively.
 
 The files here are from the FMOD Library (https://fmod.com/) and not under the MIT license.
