@@ -19,7 +19,7 @@ public static partial class GltfReader
         public required List<JsonElement> Meshes { get; init; }
         public required List<JsonElement> Skins { get; init; }
         public required List<JsonElement> Nodes { get; init; }
-        public required List<LightComponent> Lights { get; init; }
+        public required List<ILightComponent> Lights { get; init; }
         public required List<CameraComponent> Cameras { get; init; }
         public Dictionary<int, CpuTexture> DecodedImages { get; } = new();
         public Dictionary<int, MaterialData> Materials { get; set; } = new();

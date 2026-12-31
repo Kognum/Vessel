@@ -8,6 +8,13 @@ using Vessel.Servers.Graphics;
 
 namespace Vessel.Servers;
 
+internal enum LightType
+{
+    Directional,
+    Point,
+    Spot
+}
+
 [StructLayout(LayoutKind.Sequential)]
 internal struct GpuLight
 {
@@ -567,66 +574,97 @@ public static partial class GraphicsServer
         out Vector3 csmLightDir)
     {
         var world = Game.CurrentWorld;
-        var pool = world.GetPool<LightComponent>();
-        int count = Math.Min(pool.Count, MaxLights);
+        int count = 0;
         int spotShadowCount = 0;
         bool hasCsmLight = false;
         csmEnabled = false;
         csmLightDir = Vector3.UnitY;
 
-        for (int i = 0; i < count; i++)
+        var directionalPool = world.GetPool<DirectionalLightComponent>();
+        for (int i = 0; i < directionalPool.Count && count < MaxLights; i++)
         {
-            ref readonly var light = ref pool.Dense[i];
-            Entity entity = pool.DenseToEntity[i];
+            ref readonly var light = ref directionalPool.Dense[i];
+            Entity entity = directionalPool.DenseToEntity[i];
             Matrix4x4 worldMatrix = ComputeEntityWorldMatrix(world, entity);
             ExtractWorldPose(in worldMatrix, out Vector3 worldPos, out Vector3 forward, out _);
 
-            Vector4 positionRange = new(worldPos, light.Range);
-            Vector4 directionCosOuter = Vector4.Zero;
-            float cosInner = 0f;
+            Vector3 dirToSource = -forward;
             int shadowIndex = -1;
 
-            if (light.Type == LightType.Directional)
+            if (!hasCsmLight && light.CastShadow)
             {
-                Vector3 dirToSource = -forward;
-                directionCosOuter = new Vector4(dirToSource, 0f);
-
-                if (!hasCsmLight && light.CastShadow)
-                {
-                    hasCsmLight = true;
-                    csmEnabled = true;
-                    csmLightDir = dirToSource;
-                    shadowIndex = 0;
-                }
-            }
-            else if (light.Type == LightType.Spot)
-            {
-                float halfAngleRad = Math.Clamp(light.Angle, 0.1f, 179f) * 0.5f * (MathF.PI / 180f);
-                directionCosOuter = new Vector4(forward, MathF.Cos(halfAngleRad));
-                cosInner = MathF.Cos(halfAngleRad * 0.8f);
-
-                if (light.CastShadow && spotShadowCount < MaxSpotShadows)
-                {
-                    shadowIndex = spotShadowCount;
-                    Vector3 up = MathF.Abs(forward.Y) > 0.99f ? Vector3.UnitZ : Vector3.UnitY;
-                    Matrix4x4 view = Matrix4x4.CreateLookAt(worldPos, worldPos + forward, up);
-                    Matrix4x4 proj = CreatePerspectiveZeroToOne(halfAngleRad * 2f, 1.0f, 0.1f, MathF.Max(0.2f, light.Range));
-                    Matrix4x4 viewProj = view * proj;
-                    _spotShadowMatrices[spotShadowCount] = viewProj;
-                    spotShadowMatrices[spotShadowCount] = viewProj;
-                    spotShadowCount++;
-                }
+                hasCsmLight = true;
+                csmEnabled = true;
+                csmLightDir = dirToSource;
+                shadowIndex = 0;
             }
 
-            lights[i] = new GpuLight
+            lights[count++] = new GpuLight
             {
-                PositionRange = positionRange,
+                PositionRange = new Vector4(worldPos, 0f),
+                DirectionCosOuter = new Vector4(dirToSource, 0f),
+                ColorIntensity = new Vector4(light.Color * light.Intensity, 1f),
+                Type = (uint)LightType.Directional,
+                CosInner = 0f,
+                ShadowIndex = shadowIndex,
+                ShadowBias = light.ShadowBias
+            };
+        }
+
+        var spotPool = world.GetPool<SpotLightComponent>();
+        for (int i = 0; i < spotPool.Count && count < MaxLights; i++)
+        {
+            ref readonly var light = ref spotPool.Dense[i];
+            Entity entity = spotPool.DenseToEntity[i];
+            Matrix4x4 worldMatrix = ComputeEntityWorldMatrix(world, entity);
+            ExtractWorldPose(in worldMatrix, out Vector3 worldPos, out Vector3 forward, out _);
+
+            float halfAngleRad = Math.Clamp(light.Angle, 0.1f, 179f) * 0.5f * (MathF.PI / 180f);
+            Vector4 directionCosOuter = new(forward, MathF.Cos(halfAngleRad));
+            float cosInner = MathF.Cos(halfAngleRad * 0.8f);
+            int shadowIndex = -1;
+
+            if (light.CastShadow && spotShadowCount < MaxSpotShadows)
+            {
+                shadowIndex = spotShadowCount;
+                Vector3 up = MathF.Abs(forward.Y) > 0.99f ? Vector3.UnitZ : Vector3.UnitY;
+                Matrix4x4 view = Matrix4x4.CreateLookAt(worldPos, worldPos + forward, up);
+                Matrix4x4 proj = CreatePerspectiveZeroToOne(halfAngleRad * 2f, 1.0f, 0.1f, MathF.Max(0.2f, light.Range));
+                Matrix4x4 viewProj = view * proj;
+                _spotShadowMatrices[spotShadowCount] = viewProj;
+                spotShadowMatrices[spotShadowCount] = viewProj;
+                spotShadowCount++;
+            }
+
+            lights[count++] = new GpuLight
+            {
+                PositionRange = new Vector4(worldPos, light.Range),
                 DirectionCosOuter = directionCosOuter,
                 ColorIntensity = new Vector4(light.Color * light.Intensity, light.Attenuation),
-                Type = (uint)light.Type,
+                Type = (uint)LightType.Spot,
                 CosInner = cosInner,
                 ShadowIndex = shadowIndex,
                 ShadowBias = light.ShadowBias
+            };
+        }
+
+        var pointPool = world.GetPool<PointLightComponent>();
+        for (int i = 0; i < pointPool.Count && count < MaxLights; i++)
+        {
+            ref readonly var light = ref pointPool.Dense[i];
+            Entity entity = pointPool.DenseToEntity[i];
+            Matrix4x4 worldMatrix = ComputeEntityWorldMatrix(world, entity);
+            ExtractWorldPose(in worldMatrix, out Vector3 worldPos, out _, out _);
+
+            lights[count++] = new GpuLight
+            {
+                PositionRange = new Vector4(worldPos, light.Range),
+                DirectionCosOuter = Vector4.Zero,
+                ColorIntensity = new Vector4(light.Color * light.Intensity, light.Attenuation),
+                Type = (uint)LightType.Point,
+                CosInner = 0f,
+                ShadowIndex = -1,
+                ShadowBias = 0f
             };
         }
 

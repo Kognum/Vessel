@@ -55,8 +55,14 @@ public static partial class GraphicsServer
     public static MeshComponent[] GetMeshes() =>
         Game.CurrentWorld.GetPool<MeshComponent>().Dense;
     
-    public static LightComponent[] GetLights() =>
-        Game.CurrentWorld.GetPool<LightComponent>().Dense;
+    public static DirectionalLightComponent[] GetDirectionalLights() =>
+        Game.CurrentWorld.GetPool<DirectionalLightComponent>().Dense;
+
+    public static PointLightComponent[] GetPointLights() =>
+        Game.CurrentWorld.GetPool<PointLightComponent>().Dense;
+
+    public static SpotLightComponent[] GetSpotLights() =>
+        Game.CurrentWorld.GetPool<SpotLightComponent>().Dense;
 
     internal static void ResetMeshResources(ref MeshComponent mesh)
     {

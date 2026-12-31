@@ -93,7 +93,7 @@ public static partial class GltfReader
         int camIdx = GetInt(node, "camera", -1);
         bool hasCamera = camIdx >= 0 && camIdx < ctx.Cameras.Count;
 
-        bool hasDirectionalLight = hasLight && ctx.Lights[lightIdx].Type != LightType.Point;
+        bool hasDirectionalLight = hasLight && ctx.Lights[lightIdx] is not PointLightComponent;
         bool useOrientedChild = hasMesh || hasChildren || ctx.AnimatedNodes.Contains(nodeIdx);
         bool flipNodeForward = (hasDirectionalLight || hasCamera) && !useOrientedChild;
 
@@ -116,8 +116,20 @@ public static partial class GltfReader
 
         if (hasLight)
         {
-            var light = ctx.Lights[lightIdx];
-            AttachOrientedComponent(world, entity, $"{nodeName}_Light", in light, hasDirectionalLight && useOrientedChild);
+            bool useFlippedChild = hasDirectionalLight && useOrientedChild;
+            string lightChildName = $"{nodeName}_Light";
+            switch (ctx.Lights[lightIdx])
+            {
+                case DirectionalLightComponent directional:
+                    AttachOrientedComponent(world, entity, lightChildName, in directional, useFlippedChild);
+                    break;
+                case SpotLightComponent spot:
+                    AttachOrientedComponent(world, entity, lightChildName, in spot, useFlippedChild);
+                    break;
+                case PointLightComponent point:
+                    AttachOrientedComponent(world, entity, lightChildName, in point, useFlippedChild);
+                    break;
+            }
         }
 
         if (hasCamera)
@@ -182,9 +194,9 @@ public static partial class GltfReader
         return cameras;
     }
 
-    private static List<LightComponent> ReadLights(JsonElement root, float intensityScale)
+    private static List<ILightComponent> ReadLights(JsonElement root, float intensityScale)
     {
-        var lights = new List<LightComponent>();
+        var lights = new List<ILightComponent>();
         if (!root.TryGetProperty("extensions", out var extensions) ||
             !extensions.TryGetProperty("KHR_lights_punctual", out var punctual) ||
             !punctual.TryGetProperty("lights", out var lightsElem))
@@ -192,34 +204,52 @@ public static partial class GltfReader
 
         foreach (var lightJson in lightsElem.EnumerateArray())
         {
-            LightType type = GetString(lightJson, "type", "point") switch
+            Vector3 color = lightJson.TryGetProperty("color", out var cp) ? ReadVec3(cp) : Vector3.One;
+            float intensity = GetFloat(lightJson, "intensity", 1.0f) * intensityScale;
+
+            switch (GetString(lightJson, "type", "point"))
             {
-                "directional" => LightType.Directional,
-                "spot" => LightType.Spot,
-                _ => LightType.Point
-            };
+                case "directional":
+                    lights.Add(new DirectionalLightComponent
+                    {
+                        Color = color,
+                        Intensity = intensity,
+                        CastShadow = true
+                    });
+                    break;
+                case "spot":
+                {
+                    float outerConeRadians = MathF.PI * 0.25f; // glTF default: pi/4 half-angle
+                    if (lightJson.TryGetProperty("spot", out var spotElem))
+                        outerConeRadians = GetFloat(spotElem, "outerConeAngle", outerConeRadians);
 
-            var light = new LightComponent
-            {
-                Type = type,
-                Color = lightJson.TryGetProperty("color", out var cp) ? ReadVec3(cp) : Vector3.One,
-                Intensity = GetFloat(lightJson, "intensity", 1.0f) * intensityScale,
-                CastShadow = type != LightType.Point
-            };
+                    var spot = new SpotLightComponent
+                    {
+                        Color = color,
+                        Intensity = intensity,
+                        Angle = outerConeRadians * 2f * (180f / MathF.PI),
+                        CastShadow = true
+                    };
+                    if (lightJson.TryGetProperty("range", out var rp))
+                        spot.Range = rp.GetSingle();
 
-            if (lightJson.TryGetProperty("range", out var rp))
-                light.Range = rp.GetSingle();
+                    lights.Add(spot);
+                    break;
+                }
+                default:
+                {
+                    var point = new PointLightComponent
+                    {
+                        Color = color,
+                        Intensity = intensity
+                    };
+                    if (lightJson.TryGetProperty("range", out var rp))
+                        point.Range = rp.GetSingle();
 
-            if (type == LightType.Spot)
-            {
-                float outerConeRadians = MathF.PI * 0.25f; // glTF default: pi/4 half-angle
-                if (lightJson.TryGetProperty("spot", out var spotElem))
-                    outerConeRadians = GetFloat(spotElem, "outerConeAngle", outerConeRadians);
-
-                light.Angle = outerConeRadians * 2f * (180f / MathF.PI);
+                    lights.Add(point);
+                    break;
+                }
             }
-
-            lights.Add(light);
         }
 
         return lights;
