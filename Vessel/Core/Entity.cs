@@ -194,13 +194,24 @@ namespace Vessel.Core
         public string GetEntityPath(Entity entity, Entity relativeTo = 0) =>
             HierarchyComponent.GetPath(this, entity, relativeTo);
 
-        public Entity AddPrefab(string path, Entity? asChildOf = null) =>
+        public Entity AddPrefab(
+            string path,
+            object[]? withComponents = null,
+            Entity[]? withChildren = null,
+            Entity? asChildOf = null) =>
             AddPrefab(
                 GltfReader.Load(AssetManager.LoadRaw(path)), 
                 Path.GetFileNameWithoutExtension(path), 
+                withComponents,
+                withChildren,
                 asChildOf
             );
-        public Entity AddPrefab(World source, string called = "", Entity? asChildOf = null)
+        public Entity AddPrefab(
+            World source, 
+            string called = "", 
+            object[]? withComponents = null,
+            Entity[]? withChildren = null,
+            Entity? asChildOf = null)
         {
             var roots = new List<Entity>();
             if (ReferenceEquals(source, this) || source.AliveEntities.Count == 0)
@@ -253,18 +264,60 @@ namespace Vessel.Core
             }
 
             Entity result = 0;
+            List<ScriptComponent>? addedScripts = null;
             if (roots.Count == 1)
             {
                 result = roots[0];
+                if (!string.IsNullOrEmpty(called))
+                    GetComponent<HierarchyComponent>(result).Name = called;
                 if (attachToParent)
                     SetParent(result, asChildOf!.Value);
+                if (withChildren is not null)
+                    foreach (var child in withChildren)
+                        SetParent(child, result);
+                if (withComponents is not null)
+                {
+                    foreach (var component in withComponents)
+                    {
+                        if (component is HierarchyComponent)
+                            continue;
+                        if (component is ScriptComponent script)
+                            (addedScripts ??= []).Add(script);
+                        else
+                            AddBoxedComponent(result, component);
+                    }
+                }
             }
             else if (roots.Count > 1)
             {
+                var nonScriptComponents = new List<object>();
+                bool hasTransform = false;
+                if (withComponents is not null)
+                {
+                    foreach (var component in withComponents)
+                    {
+                        if (component is HierarchyComponent)
+                            continue;
+                        if (component is ScriptComponent script)
+                        {
+                            (addedScripts ??= []).Add(script);
+                        }
+                        else
+                        {
+                            if (component is TransformComponent)
+                                hasTransform = true;
+                            nonScriptComponents.Add(component);
+                        }
+                    }
+                }
+
+                if (!hasTransform)
+                    nonScriptComponents.Add(new TransformComponent());
+
                 result = AddEntity(
-                    called: "",
-                    withComponents: [new TransformComponent()],
-                    withChildren: roots.ToArray(),
+                    called: called,
+                    withComponents: nonScriptComponents.ToArray(),
+                    withChildren: withChildren is not null ? [..roots, ..withChildren] : roots.ToArray(),
                     asChildOf: attachToParent ? asChildOf : null);
             }
 
@@ -275,6 +328,15 @@ namespace Vessel.Core
                 {
                     Entity oldEntity = scriptPool.DenseEntities[i];
                     scriptPool.CopyTo(oldEntity, dstScriptPool, idMap[oldEntity]);
+                }
+            }
+
+            if (addedScripts is not null && result != 0)
+            {
+                for (int i = 0; i < addedScripts.Count; i++)
+                {
+                    ScriptComponent script = addedScripts[i];
+                    AddComponent(result, in script);
                 }
             }
 
