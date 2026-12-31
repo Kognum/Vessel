@@ -1,0 +1,27 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+
+        <AssemblyName>Arena</AssemblyName>
+        <AssemblyVersion>1.0.0</AssemblyVersion>
+        <ApplicationId>com.kognum.vessel.arena</ApplicationId>
+    </PropertyGroup>
+    <ItemGroup>
+        <AssemblyMetadata Include="ApplicationId" Value="$(ApplicationId)" />
+    </ItemGroup>
+    
+    <ItemGroup>
+        <Content Include="Resources\**\*" >
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </Content>
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\Vessel\Vessel.csproj"/>
+    </ItemGroup>
+
+</Project>
