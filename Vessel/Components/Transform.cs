@@ -130,4 +130,16 @@ public struct TransformComponent
         if (worldRot.HasValue)
             transform.Rotation = worldRot.Value;
     }
+
+    public static Quaternion LookAt(Vector3 direction, bool flipZ = false)
+    {
+        if (direction.LengthSquared() < 1e-6f)
+            return Quaternion.Identity;
+
+        var dir = Vector3.Normalize(flipZ ? -direction : direction);
+        float yaw = MathF.Atan2(dir.X, dir.Z);
+        float horiz = MathF.Sqrt(dir.X * dir.X + dir.Z * dir.Z);
+        float pitch = -MathF.Atan2(dir.Y, horiz);
+        return Quaternion.CreateFromYawPitchRoll(yaw, pitch, 0f);
+    }
 }
