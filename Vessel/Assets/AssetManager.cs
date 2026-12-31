@@ -13,26 +13,45 @@ public static class AssetManager
     private static readonly string ResourcesZip = Path.Combine(RootDir, "Resources.zip"); // replace l8r with a cooler extension like pck, pk3 or sum
 
     private static ZipArchive? _zip;
+    private static readonly Dictionary<string, (DateTime LastWriteUtc, byte[] Data)> Cache = new();
 
     public static string LoadText(string path) => Encoding.UTF8.GetString(LoadRaw(path));
     public static byte[] LoadRaw(string path)
     {
+        var key = NormalizePath(path, forZips: true);
+
         var diskPath = GetDiskPath(path);
         if (diskPath is not null)
         {
-            return File.ReadAllBytes(diskPath);
+            var lastWriteUtc = File.GetLastWriteTimeUtc(diskPath);
+            if (Cache.TryGetValue(key, out var cached) && lastWriteUtc <= cached.LastWriteUtc)
+            {
+                return cached.Data;
+            }
+
+            var data = File.ReadAllBytes(diskPath);
+            Cache[key] = (lastWriteUtc, data);
+            return data;
         }
 
         if (File.Exists(ResourcesZip))
         {
+            var lastWriteUtc = File.GetLastWriteTimeUtc(ResourcesZip);
+            if (Cache.TryGetValue(key, out var cached) && lastWriteUtc <= cached.LastWriteUtc)
+            {
+                return cached.Data;
+            }
+
             if (_zip is null) _zip = ZipFile.OpenRead(ResourcesZip);
-            var entry = _zip.GetEntry(NormalizePath(path, forZips: true));
+            var entry = _zip.GetEntry(key);
             if (entry != null)
             {
                 using var stream = entry.Open();
                 using var destination = new MemoryStream((int)entry.Length);
                 stream.CopyTo(destination);
-                return destination.ToArray();
+                var data = destination.ToArray();
+                Cache[key] = (lastWriteUtc, data);
+                return data;
             }
         }
 
