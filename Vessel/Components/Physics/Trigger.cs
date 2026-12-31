@@ -1,4 +1,5 @@
 using Box3D;
+using Vessel.Core;
 using Vessel.Servers.Physics;
 
 namespace Vessel.Components;
@@ -13,10 +14,10 @@ public struct TriggeringAreaComponent : IPhysicsComponent
     public BoxShape? Shape = null;
     public b3ShapeDef Surface = new ();
     
-    public Action<KinematicBodyComponent>? OnKinematicBodyEntered;
-    public Action<KinematicBodyComponent>? OnKinematicBodyExited;
-    public Action<DynamicBodyComponent>? OnDynamicBodyEntered;
-    public Action<DynamicBodyComponent>? OnDynamicBodyExited;
+    public Action<World, Entity, KinematicBodyComponent>? OnKinematicBodyEntered;
+    public Action<World, Entity, KinematicBodyComponent>? OnKinematicBodyExited;
+    public Action<World, Entity, DynamicBodyComponent>? OnDynamicBodyEntered;
+    public Action<World, Entity, DynamicBodyComponent>? OnDynamicBodyExited;
     
     public TriggeringAreaComponent() { }
 

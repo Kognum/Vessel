@@ -10,6 +10,7 @@ public static unsafe partial class PhysicsServer
     public static float Gravity = -9.8f;
 
     internal static b3WorldId WorldId = new();
+    private static readonly List<(Entity Sensor, Entity Visitor, bool Entered)> _pendingSensorEvents = new();
 
     internal static void Initialize()
     {
@@ -45,6 +46,7 @@ public static unsafe partial class PhysicsServer
         ResetPool<KinematicBodyComponent>();
         ResetPool<DynamicBodyComponent>();
         ResetPool<TriggeringAreaComponent>();
+        _pendingSensorEvents.Clear();
     }
     
     internal static void ResetBodyResources(ref IPhysicsComponent component) =>
@@ -114,34 +116,18 @@ public static unsafe partial class PhysicsServer
     }
     private static void UpdateSensorEvents()
     {
-        void Dispatch(b3ShapeId sensorShapeId, b3ShapeId visitorShapeId, bool entered)
+        _pendingSensorEvents.Clear();
+
+        void Collect(b3ShapeId sensorShapeId, b3ShapeId visitorShapeId, bool entered)
         {
             if (!b3Shape_IsValid(sensorShapeId) || !b3Shape_IsValid(visitorShapeId)) return;
 
             Entity sensorEntity = (Entity)(nuint)b3Shape_GetUserData(sensorShapeId);
             Entity visitorEntity = (Entity)(nuint)b3Shape_GetUserData(visitorShapeId);
 
-            if (sensorEntity == 0 || visitorEntity == 0 || !Game.CurrentWorld.IsAlive(sensorEntity) || !Game.CurrentWorld.IsAlive(visitorEntity)) return;
+            if (sensorEntity == 0 || visitorEntity == 0) return;
 
-            if (!Game.CurrentWorld.HasComponent<TriggeringAreaComponent>(sensorEntity)) return;
-
-            ref var area = ref Game.CurrentWorld.GetComponent<TriggeringAreaComponent>(sensorEntity);
-            if (Game.CurrentWorld.HasComponent<KinematicBodyComponent>(visitorEntity))
-            {
-                var body = Game.CurrentWorld.GetComponent<KinematicBodyComponent>(visitorEntity);
-                if (entered)
-                    area.OnKinematicBodyEntered?.Invoke(body);
-                else
-                    area.OnKinematicBodyExited?.Invoke(body);
-            }
-            else if (Game.CurrentWorld.HasComponent<DynamicBodyComponent>(visitorEntity))
-            {
-                var body = Game.CurrentWorld.GetComponent<DynamicBodyComponent>(visitorEntity);
-                if (entered)
-                    area.OnDynamicBodyEntered?.Invoke(body);
-                else
-                    area.OnDynamicBodyExited?.Invoke(body);
-            }
+            _pendingSensorEvents.Add((sensorEntity, visitorEntity, entered));
         }
 
         b3SensorEvents events = b3World_GetSensorEvents(WorldId);
@@ -149,13 +135,43 @@ public static unsafe partial class PhysicsServer
         for (int i = 0; i < events.beginCount; i++)
         {
             b3SensorBeginTouchEvent ev = events.beginEvents[i];
-            Dispatch(ev.sensorShapeId, ev.visitorShapeId, true);
+            Collect(ev.sensorShapeId, ev.visitorShapeId, true);
         }
 
         for (int i = 0; i < events.endCount; i++)
         {
             b3SensorEndTouchEvent ev = events.endEvents[i];
-            Dispatch(ev.sensorShapeId, ev.visitorShapeId, false);
+            Collect(ev.sensorShapeId, ev.visitorShapeId, false);
+        }
+
+        var world = Game.CurrentWorld;
+        try
+        {
+            for (int i = 0; i < _pendingSensorEvents.Count; i++)
+            {
+                if (Game.CurrentWorld != world)
+                    break;
+
+                var (sensorEntity, visitorEntity, entered) = _pendingSensorEvents[i];
+                if (!world.IsAlive(sensorEntity) || !world.IsAlive(visitorEntity)) continue;
+                if (!world.HasComponent<TriggeringAreaComponent>(sensorEntity)) continue;
+
+                var area = world.GetComponent<TriggeringAreaComponent>(sensorEntity);
+                if (world.HasComponent<KinematicBodyComponent>(visitorEntity))
+                {
+                    var body = world.GetComponent<KinematicBodyComponent>(visitorEntity);
+                    (entered ? area.OnKinematicBodyEntered : area.OnKinematicBodyExited)?.Invoke(world, visitorEntity, body);
+                }
+                else if (world.HasComponent<DynamicBodyComponent>(visitorEntity))
+                {
+                    var body = world.GetComponent<DynamicBodyComponent>(visitorEntity);
+                    (entered ? area.OnDynamicBodyEntered : area.OnDynamicBodyExited)?.Invoke(world, visitorEntity, body);
+                }
+            }
+        }
+        finally
+        {
+            _pendingSensorEvents.Clear();
         }
     }
 }
