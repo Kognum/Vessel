@@ -235,9 +235,12 @@ public static unsafe partial class InspectorServer
                     1 => 0, // Left
                     3 => 1, // Right
                     2 => 2, // Middle
+                    4 => 3, // X1
+                    5 => 4, // X2
                     _ => -1
                 };
-                io.AddMouseButtonEvent(Math.Min(0, button), eventType == SDL.EventType.MouseButtonDown);
+                if (button >= 0)
+                    io.AddMouseButtonEvent(button, eventType == SDL.EventType.MouseButtonDown);
                 break;
             case SDL.EventType.MouseWheel:
                 io.AddMouseWheelEvent(e.Wheel.X, e.Wheel.Y);

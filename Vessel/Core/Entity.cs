@@ -1,5 +1,5 @@
 global using Entity = System.UInt64;
-
+using Vessel.Assets;
 using Vessel.Components;
 
 namespace Vessel.Core
@@ -194,11 +194,17 @@ namespace Vessel.Core
         public string GetEntityPath(Entity entity, Entity relativeTo = 0) =>
             HierarchyComponent.GetPath(this, entity, relativeTo);
 
-        public List<Entity> Merge(World source, Entity? asChildOf = null)
+        public Entity AddPrefab(string path, Entity? asChildOf = null) =>
+            AddPrefab(
+                GltfReader.Load(AssetManager.LoadRaw(path)), 
+                Path.GetFileNameWithoutExtension(path), 
+                asChildOf
+            );
+        public Entity AddPrefab(World source, string called = "", Entity? asChildOf = null)
         {
             var roots = new List<Entity>();
             if (ReferenceEquals(source, this) || source.AliveEntities.Count == 0)
-                return roots;
+                return 0;
 
             var idMap = new Dictionary<Entity, Entity>(source.AliveEntities.Count);
             foreach (var oldEntity in source.AliveEntities)
@@ -236,23 +242,30 @@ namespace Vessel.Core
 
                 if (isRoot)
                 {
+                    hierarchy.Parent = 0;
+                    hierarchy.NextSibling = 0;
                     roots.Add(newEntity);
-                    if (attachToParent)
-                    {
-                        ref var parentHierarchy = ref GetComponent<HierarchyComponent>(asChildOf!.Value);
-                        hierarchy.Parent = asChildOf.Value;
-                        hierarchy.NextSibling = parentHierarchy.FirstChild;
-                        parentHierarchy.FirstChild = newEntity;
-                    }
-                    else
-                    {
-                        hierarchy.Parent = 0;
-                    }
                 }
                 else
                 {
                     hierarchy.Parent = idMap[hierarchy.Parent];
                 }
+            }
+
+            Entity result = 0;
+            if (roots.Count == 1)
+            {
+                result = roots[0];
+                if (attachToParent)
+                    SetParent(result, asChildOf!.Value);
+            }
+            else if (roots.Count > 1)
+            {
+                result = AddEntity(
+                    called: "",
+                    withComponents: [new TransformComponent()],
+                    withChildren: roots.ToArray(),
+                    asChildOf: attachToParent ? asChildOf : null);
             }
 
             if (scriptPool != null)
@@ -265,7 +278,7 @@ namespace Vessel.Core
                 }
             }
 
-            return roots;
+            return result;
         }
     }
 }
