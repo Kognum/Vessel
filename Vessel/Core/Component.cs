@@ -95,6 +95,13 @@ public class ComponentPool<T> : IComponentPool
 
         if (_sparse.TryGetValue(to, out int existingIndex))
         {
+            if (Dense[existingIndex] is StateMachineComponent oldFsm)
+            {
+                Dense[existingIndex] = component;
+                FsmServer.DisposeFsmResources(_world, to, ref oldFsm);
+                return;
+            }
+
             if (Dense[existingIndex] is ScriptComponent oldScript)
                 if (_world.IsReady)
                     oldScript.OnSceneExit?.Invoke(_world, to);
@@ -156,6 +163,10 @@ public class ComponentPool<T> : IComponentPool
                 skin.InvalidateCache();
                 copy = (T)(object)skin;
                 break;
+            case StateMachineComponent fsm:
+                FsmServer.ResetFsmResources(ref fsm);
+                copy = (T)(object)fsm;
+                break;
         }
 
         ((ComponentPool<T>)destination).AddComponent(in copy, target);
@@ -187,7 +198,21 @@ public class ComponentPool<T> : IComponentPool
         if (_world is null) return;
         if (!_sparse.Remove(of, out int indexToRemove)) return;
 
-        switch (Dense[indexToRemove])
+        var removed = Dense[indexToRemove];
+        int lastIndex = Count - 1;
+
+        if (indexToRemove < lastIndex)
+        {
+            Dense[indexToRemove] = Dense[lastIndex];
+            Entity lastEntity = DenseToEntity[lastIndex];
+            DenseToEntity[indexToRemove] = lastEntity;
+            _sparse[lastEntity] = indexToRemove;
+        }
+
+        Count--;
+        if (RuntimeHelpers.IsReferenceOrContainsReferences<T>()) Dense[lastIndex] = default; // Clears the empty slot when T contains managed references (a.k.a. memory management for the weak and the coward)
+
+        switch (removed)
         {
             case MeshComponent mesh:
                 GraphicsServer.DisposeMeshResources(ref mesh);
@@ -207,23 +232,13 @@ public class ComponentPool<T> : IComponentPool
             case ParticleEmitterComponent particle:
                 GraphicsServer.DisposeParticleResources(ref particle);
                 break;
+            case StateMachineComponent fsm:
+                FsmServer.DisposeFsmResources(_world, of, ref fsm);
+                break;
             case ScriptComponent removedScript:
                 if (_world.IsReady)
                     removedScript.OnSceneExit?.Invoke(_world, of);
                 break;
         }
-
-        int lastIndex = Count - 1;
-
-        if (indexToRemove < lastIndex)
-        {
-            Dense[indexToRemove] = Dense[lastIndex];
-            Entity lastEntity = DenseToEntity[lastIndex];
-            DenseToEntity[indexToRemove] = lastEntity;
-            _sparse[lastEntity] = indexToRemove;
-        }
-
-        Count--;
-        if (RuntimeHelpers.IsReferenceOrContainsReferences<T>()) Dense[lastIndex] = default; // Clears the empty slot when T contains managed references (a.k.a. memory management for the weak and the coward)
     }
 }

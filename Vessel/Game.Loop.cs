@@ -19,6 +19,7 @@ public static partial class Game
             DeinitializeWorldScripts();
             if (_engineReady && field != value)
             {
+                FsmServer.DisposeWorldResources();
                 GraphicsServer.DisposeWorldResources();
                 PhysicsServer.DisposeWorldResources();
                 AnimationServer.DisposeWorldResources();
@@ -51,6 +52,7 @@ public static partial class Game
     private static void Cleanup()
     {
         DeinitializeWorldScripts();
+        FsmServer.Cleanup();
         
         _engineReady = false;
 #if DEBUG
@@ -103,6 +105,7 @@ public static partial class Game
 
         CurrentWorld.RunSystems(CallbackType.Update);
         UpdateWorldScripts(deltaTime);
+        FsmServer.Update(deltaTime);
         UpdateAnimations(deltaTime);
         UpdatePhysics(deltaTime);
         UpdateAudio(deltaTime);
@@ -129,6 +132,7 @@ public static partial class Game
         while (_physicsDeltaTimeAccumulator >= physicsDeltaTime && steps < MaxPhysicsUpdateSubsteps)
         {
             PhysicsUpdateWorldScripts(physicsDeltaTime);
+            FsmServer.PhysicsUpdate(physicsDeltaTime);
             CurrentWorld.RunSystems(CallbackType.PhysicsUpdate);
             if (!CurrentWorld.IsPaused) 
                 PhysicsServer.Update(physicsDeltaTime);
