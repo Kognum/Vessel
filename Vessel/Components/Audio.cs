@@ -1,5 +1,6 @@
 using Vessel.Core;
 using Vessel.Helper;
+using Vessel.Servers;
 using Vessel.Servers.Audio;
 
 namespace Vessel.Components;
@@ -10,7 +11,7 @@ public interface IAudioPlayerComponent
     internal void ResetResources();
 }
 
-public struct AudioPlayerComponent : IAudioPlayerComponent
+public struct AudioPlayerComponent : IAudioPlayerComponent, IResettableComponent, IDisposableComponent
 {
     public AudioClip? Stream = null;
     public float VolumeDb = 0f;
@@ -72,7 +73,9 @@ public struct AudioPlayerComponent : IAudioPlayerComponent
         RequestedPosition = MathF.Max(0f, toPosition);
     }
 
-    void IAudioPlayerComponent.ResetResources()
+    void IAudioPlayerComponent.ResetResources() => ResetResources();
+    void IResettableComponent.ResetResources() => ResetResources();
+    private void ResetResources()
     {
         RuntimeId = 0;
         PlayRequested = false;
@@ -83,9 +86,11 @@ public struct AudioPlayerComponent : IAudioPlayerComponent
         Playing = false;
         PlaybackPosition = 0f;
     }
+    
+    void IDisposableComponent.DisposeResources(World world, Entity entity) => AudioServer.DisposeAudioResources(ref this);
 }
 
-public struct SpatialAudioPlayerComponent : IAudioPlayerComponent
+public struct SpatialAudioPlayerComponent : IAudioPlayerComponent, IResettableComponent, IDisposableComponent
 {
     public AudioClip? Stream = null;
     public float VolumeDb = 0f;
@@ -154,7 +159,9 @@ public struct SpatialAudioPlayerComponent : IAudioPlayerComponent
         RequestedPosition = MathF.Max(0f, toPosition);
     }
 
-    void IAudioPlayerComponent.ResetResources()
+    void IAudioPlayerComponent.ResetResources() => ResetResources();
+    void IResettableComponent.ResetResources() => ResetResources();
+    private void ResetResources()
     {
         RuntimeId = 0;
         PlayRequested = false;
@@ -165,4 +172,6 @@ public struct SpatialAudioPlayerComponent : IAudioPlayerComponent
         Playing = false;
         PlaybackPosition = 0f;
     }
+
+    void IDisposableComponent.DisposeResources(World world, Entity entity) => AudioServer.DisposeAudioResources(ref this);
 }

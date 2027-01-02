@@ -1,10 +1,11 @@
 using Box3D;
 using Vessel.Core;
+using Vessel.Servers;
 using Vessel.Servers.Physics;
 
 namespace Vessel.Components;
 
-public struct TriggeringAreaComponent : IPhysicsComponent
+public struct TriggeringAreaComponent : IPhysicsComponent, IResettableComponent, IDisposableComponent
 {
     public bool Active = true;
 
@@ -21,7 +22,11 @@ public struct TriggeringAreaComponent : IPhysicsComponent
     
     public TriggeringAreaComponent() { }
 
-    void IPhysicsComponent.ResetResources()
+    void IPhysicsComponent.ResetResources() => ResetResourcesInternal();
+    void IResettableComponent.ResetResources() => ResetResourcesInternal();
+    void IDisposableComponent.DisposeResources(World world, Entity entity) => PhysicsServer.DisposeBodyResources(ref this);
+
+    private void ResetResourcesInternal()
     {
         BodyId = new();
         ShapeId = new();

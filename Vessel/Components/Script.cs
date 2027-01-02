@@ -10,7 +10,7 @@ public enum ProcessMode
     Never
 }
 
-public struct ScriptComponent
+public struct ScriptComponent : IDisposableComponent
 {
     public ProcessMode ProcessMode = ProcessMode.WhenPlaying;
     
@@ -20,4 +20,10 @@ public struct ScriptComponent
     public Action<World, Entity, double>? OnPhysicsUpdate = null;
 
     public ScriptComponent() { }
+
+    void IDisposableComponent.DisposeResources(World world, Entity entity)
+    {
+        if (world.IsReady)
+            OnSceneExit?.Invoke(world, entity);
+    }
 }

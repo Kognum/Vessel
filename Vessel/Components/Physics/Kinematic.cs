@@ -1,10 +1,12 @@
 using System.Numerics;
 using Box3D;
+using Vessel.Core;
+using Vessel.Servers;
 using Vessel.Servers.Physics;
 
 namespace Vessel.Components;
 
-public struct KinematicBodyComponent : IPhysicsComponent
+public struct KinematicBodyComponent : IPhysicsComponent, IResettableComponent, IDisposableComponent
 {
     public bool Active = true;
     
@@ -27,7 +29,11 @@ public struct KinematicBodyComponent : IPhysicsComponent
     
     public KinematicBodyComponent() { }
 
-    void IPhysicsComponent.ResetResources()
+    void IPhysicsComponent.ResetResources() => ResetResourcesInternal();
+    void IResettableComponent.ResetResources() => ResetResourcesInternal();
+    void IDisposableComponent.DisposeResources(World world, Entity entity) => PhysicsServer.DisposeBodyResources(ref this);
+
+    private void ResetResourcesInternal()
     {
         BodyId = new();
         ShapeId = new();

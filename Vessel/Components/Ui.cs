@@ -1,4 +1,5 @@
 using Vessel.Core;
+using Vessel.Servers;
 
 namespace Vessel.Components;
 
@@ -19,7 +20,7 @@ public enum UiEventType
     Scroll
 }
 
-public struct UiPageComponent
+public struct UiPageComponent : IResettableComponent, IDisposableComponent
 {
     public string Document = "";
     public string Style = "";
@@ -34,8 +35,10 @@ public struct UiPageComponent
 
     public UiPageComponent() { }
 
-    internal void ResetResources()
+
+    void IResettableComponent.ResetResources()
     {
         RuntimeId = 0;
     }
+    void IDisposableComponent.DisposeResources(World world, Entity entity) => UiServer.DisposePageResources(ref this);
 }

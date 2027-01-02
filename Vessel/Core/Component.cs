@@ -55,6 +55,15 @@ public partial class World
     }
 }
 
+internal interface IResettableComponent
+{
+    void ResetResources();
+}
+internal interface IDisposableComponent
+{
+    void DisposeResources(World world, Entity entity);
+}
+
 public interface IComponentPool
 {
     int Count { get; }
@@ -133,40 +142,10 @@ public class ComponentPool<T> : IComponentPool
         if (!_sparse.TryGetValue(source, out int index)) return;
 
         var copy = Dense[index];
-        switch (copy)
+        if (copy is IResettableComponent resettable)
         {
-            case MeshComponent mesh:
-                GraphicsServer.ResetMeshResources(ref mesh);
-                copy = (T)(object)mesh;
-                break;
-            case IPhysicsComponent physics:
-                PhysicsServer.ResetBodyResources(ref physics);
-                copy = (T)physics;
-                break;
-            case AnimationPlayerComponent anim:
-                AnimationServer.ResetAnimationResources(ref anim);
-                copy = (T)(object)anim;
-                break;
-            case IAudioPlayerComponent audio:
-                AudioServer.ResetAudioResources(ref audio);
-                copy = (T)audio;
-                break;
-            case UiPageComponent ui:
-                UiServer.ResetPageResources(ref ui);
-                copy = (T)(object)ui;
-                break;
-            case ParticleEmitterComponent particle:
-                GraphicsServer.ResetParticleResources(ref particle);
-                copy = (T)(object)particle;
-                break;
-            case SkinComponent skin:
-                skin.InvalidateCache();
-                copy = (T)(object)skin;
-                break;
-            case StateMachineComponent fsm:
-                FsmServer.ResetFsmResources(ref fsm);
-                copy = (T)(object)fsm;
-                break;
+            resettable.ResetResources();
+            copy = (T)resettable;
         }
 
         ((ComponentPool<T>)destination).AddComponent(in copy, target);
@@ -212,33 +191,7 @@ public class ComponentPool<T> : IComponentPool
         Count--;
         if (RuntimeHelpers.IsReferenceOrContainsReferences<T>()) Dense[lastIndex] = default; // Clears the empty slot when T contains managed references (a.k.a. memory management for the weak and the coward)
 
-        switch (removed)
-        {
-            case MeshComponent mesh:
-                GraphicsServer.DisposeMeshResources(ref mesh);
-                break;
-            case IPhysicsComponent physics:
-                PhysicsServer.DisposeBodyResources(ref physics);
-                break;
-            case AnimationPlayerComponent anim:
-                AnimationServer.DisposeAnimationResources(ref anim);
-                break;
-            case IAudioPlayerComponent audio:
-                AudioServer.DisposeAudioResources(ref audio);
-                break;
-            case UiPageComponent ui:
-                UiServer.DisposePageResources(ref ui);
-                break;
-            case ParticleEmitterComponent particle:
-                GraphicsServer.DisposeParticleResources(ref particle);
-                break;
-            case StateMachineComponent fsm:
-                FsmServer.DisposeFsmResources(_world, of, ref fsm);
-                break;
-            case ScriptComponent removedScript:
-                if (_world.IsReady)
-                    removedScript.OnSceneExit?.Invoke(_world, of);
-                break;
-        }
+        if (removed is IDisposableComponent disposable)
+            disposable.DisposeResources(_world, of);
     }
 }

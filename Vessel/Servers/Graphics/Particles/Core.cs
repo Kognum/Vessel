@@ -89,9 +89,6 @@ public static partial class GraphicsServer
         _particleManager = null;
     }
 
-    internal static void ResetParticleResources(ref ParticleEmitterComponent component) =>
-        component.ResetResources();
-
     internal static void DisposeParticleResources(ref ParticleEmitterComponent component)
     {
         if (component.RuntimeId != 0 && _particleRuntimes.Remove(component.RuntimeId, out ParticleRuntime? runtime))

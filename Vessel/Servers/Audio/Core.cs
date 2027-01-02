@@ -69,10 +69,7 @@ public static partial class AudioServer
         _coreSystem = default;
     }
 
-    internal static void ResetAudioResources(ref IAudioPlayerComponent component) =>
-        component.ResetResources();
-
-    internal static void DisposeAudioResources(ref IAudioPlayerComponent component)
+    internal static void DisposeAudioResources<T>(ref T component) where T : struct, IAudioPlayerComponent
     {
         if (component.RuntimeId != 0 && _runtimes.Remove(component.RuntimeId, out var runtime))
             StopVoices(runtime);

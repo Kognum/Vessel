@@ -1,10 +1,9 @@
-using System.Numerics;
 using Vessel.Core;
 using Vessel.Servers.Animation;
 
 namespace Vessel.Components;
 
-public struct AnimationPlayerComponent
+public struct AnimationPlayerComponent : IResettableComponent, IDisposableComponent
 {
     public string RootPath = "..";
     public Dictionary<string, AnimationClip> Clips = new();
@@ -107,7 +106,14 @@ public struct AnimationPlayerComponent
         else
             Time = MathF.Max(0f, time);
     }
-
+    
+    void IResettableComponent.ResetResources() 
+    {
+        Clips = new Dictionary<string, AnimationClip>(Clips);
+        AutoplayConsumed = false;
+        InvalidateCache();
+    }
+    void IDisposableComponent.DisposeResources(World world, Entity entity) => InvalidateCache();
     public void InvalidateCache()
     {
         CachedWorld = null;

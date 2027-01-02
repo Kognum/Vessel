@@ -10,7 +10,7 @@ public sealed class SkinData
     public Matrix4x4[] InverseBindMatrices = Array.Empty<Matrix4x4>();
 }
 
-public struct SkinComponent
+public struct SkinComponent : IResettableComponent
 {
     public string RootPath = "..";
     public SkinData? Skin = null;
@@ -24,7 +24,7 @@ public struct SkinComponent
 
     public SkinComponent() { }
 
-    public void InvalidateCache()
+    void IResettableComponent.ResetResources()
     {
         CachedWorld = null;
         CachedOwner = 0;

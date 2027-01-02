@@ -1,8 +1,10 @@
+using Vessel.Core;
+using Vessel.Servers;
 using Vessel.Servers.Fsm;
 
 namespace Vessel.Components;
 
-public struct StateMachineComponent
+public struct StateMachineComponent : IResettableComponent, IDisposableComponent
 {
     public StateMachineGraph? Graph = null;
     public ProcessMode ProcessMode = ProcessMode.WhenPlaying;
@@ -17,6 +19,7 @@ public struct StateMachineComponent
     internal Queue<Enum> PendingEvents = new();
     public void Send(Enum @event) => (PendingEvents ??= new()).Enqueue(@event);
 
+    void IResettableComponent.ResetResources() => ResetResources();
     internal void ResetResources()
     {
         Current = null;
@@ -24,4 +27,5 @@ public struct StateMachineComponent
         ActiveGraph = null;
         PendingEvents = new();
     }
+    void IDisposableComponent.DisposeResources(World world, Entity entity) => FsmServer.DisposeFsmResources(world, entity, ref this);
 }

@@ -41,9 +41,6 @@ public static partial class FsmServer
         }
     }
 
-    internal static void ResetFsmResources(ref StateMachineComponent fsm) =>
-        fsm.ResetResources();
-
     internal static void DisposeFsmResources(World world, Entity entity, ref StateMachineComponent fsm)
     {
         var activeGraph = fsm.ActiveGraph;

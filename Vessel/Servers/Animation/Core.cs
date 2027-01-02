@@ -14,13 +14,6 @@ public static partial class AnimationServer
             pool.Dense[i].InvalidateCache();
     }
 
-    internal static void ResetAnimationResources(ref AnimationPlayerComponent player)
-    {
-        player.Clips = new Dictionary<string, AnimationClip>(player.Clips);
-        player.AutoplayConsumed = false;
-        player.InvalidateCache();
-    }
-    internal static void DisposeAnimationResources(ref AnimationPlayerComponent player) => player.InvalidateCache();
     internal static void DisposeWorldResources() => Cleanup();
 
     internal static void Update(double deltaTime)

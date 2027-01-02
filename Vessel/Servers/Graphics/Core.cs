@@ -64,18 +64,6 @@ public static partial class GraphicsServer
     public static SpotLightComponent[] GetSpotLights() =>
         Game.CurrentWorld.GetPool<SpotLightComponent>().Dense;
 
-    internal static void ResetMeshResources(ref MeshComponent mesh)
-    {
-        mesh.GpuBuffers = null;
-        if (mesh.Materials.Length > 0)
-        {
-            var materials = new MaterialData[mesh.Materials.Length];
-            for (int i = 0; i < mesh.Materials.Length; i++)
-                materials[i] = mesh.Materials[i].CloneWithoutGpuResources();
-            mesh.Materials = materials;
-        }
-    }
-
     internal static void DisposeMeshResources(ref MeshComponent mesh)
     {
         if (Context != null!)

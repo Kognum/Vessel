@@ -48,10 +48,8 @@ public static unsafe partial class PhysicsServer
         ResetPool<TriggeringAreaComponent>();
         _pendingSensorEvents.Clear();
     }
-    
-    internal static void ResetBodyResources(ref IPhysicsComponent component) =>
-        component.ResetResources();
-    internal static void DisposeBodyResources(ref IPhysicsComponent component)
+
+    internal static void DisposeBodyResources<T>(ref T component) where T : struct, IPhysicsComponent
     {
         if (b3Body_IsValid(component.BodyId))
             b3DestroyBody(component.BodyId);

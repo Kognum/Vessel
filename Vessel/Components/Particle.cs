@@ -1,10 +1,11 @@
 using System.Numerics;
 using Vessel.Core;
+using Vessel.Servers;
 using Vessel.Servers.Graphics;
 
 namespace Vessel.Components;
 
-public struct ParticleEmitterComponent
+public struct ParticleEmitterComponent : IResettableComponent, IDisposableComponent
 {
     public ParticleEffect? Effect = null;
 
@@ -63,6 +64,7 @@ public struct ParticleEmitterComponent
             PendingTriggers |= (byte)(1 << index);
     }
 
+    void IResettableComponent.ResetResources() => ResetResources();
     internal void ResetResources()
     {
         RuntimeId = 0;
@@ -73,4 +75,5 @@ public struct ParticleEmitterComponent
         AutoplayConsumed = false;
         Playing = false;
     }
+    void IDisposableComponent.DisposeResources(World world, Entity entity) => GraphicsServer.DisposeParticleResources(ref this);
 }

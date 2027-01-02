@@ -128,11 +128,6 @@ public static partial class UiServer
         _context?.Update();
     }
 
-    internal static void ResetPageResources(ref UiPageComponent page)
-    {
-        page.ResetResources();
-    }
-
     internal static void DisposePageResources(ref UiPageComponent page)
     {
         if (page.RuntimeId != 0)
