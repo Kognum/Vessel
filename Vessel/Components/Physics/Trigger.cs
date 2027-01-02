@@ -13,7 +13,8 @@ public struct TriggeringAreaComponent : IPhysicsComponent, IResettableComponent,
     public b3ShapeId ShapeId { get; internal set; } = new ();
     
     public BoxShape? Shape = null;
-    public b3ShapeDef Surface = new ();
+    public ulong CollisionLayer = ulong.MaxValue;
+    public ulong CollisionMask = ulong.MaxValue;
     
     public Action<World, Entity, Entity>? OnKinematicBodyEntered;
     public Action<World, Entity, Entity>? OnKinematicBodyExited;
@@ -22,7 +23,6 @@ public struct TriggeringAreaComponent : IPhysicsComponent, IResettableComponent,
     
     public TriggeringAreaComponent() { }
 
-    void IPhysicsComponent.ResetResources() => ResetResourcesInternal();
     void IResettableComponent.ResetResources() => ResetResourcesInternal();
     void IDisposableComponent.DisposeResources(World world, Entity entity) => PhysicsServer.DisposeBodyResources(ref this);
 

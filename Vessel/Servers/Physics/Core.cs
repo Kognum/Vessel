@@ -1,5 +1,6 @@
 using Box3D;
 using Vessel.Components;
+using Vessel.Core;
 using Vessel.Helper;
 using static Box3D.Box3D;
 
@@ -35,7 +36,7 @@ public static unsafe partial class PhysicsServer
                 b3DestroyMesh((b3MeshData*)body.MeshDataPtr);
         }
 
-        void ResetPool<T>() where T : struct, IPhysicsComponent
+        void ResetPool<T>() where T : struct, IPhysicsComponent, IResettableComponent
         {
             var pool = Game.CurrentWorld.GetPool<T>();
             for (int i = 0; i < pool.Count; i++)
@@ -49,7 +50,7 @@ public static unsafe partial class PhysicsServer
         _pendingSensorEvents.Clear();
     }
 
-    internal static void DisposeBodyResources<T>(ref T component) where T : struct, IPhysicsComponent
+    internal static void DisposeBodyResources<T>(ref T component) where T : struct, IPhysicsComponent, IResettableComponent
     {
         if (b3Body_IsValid(component.BodyId))
             b3DestroyBody(component.BodyId);

@@ -62,7 +62,7 @@ public static unsafe partial class PhysicsServer
                 body.BodyId = b3CreateBody(WorldId, &bodyDef);
                 body.MeshDataPtr = (nint)meshData;
 
-                b3ShapeDef shapeDef = PrepareShapeDef(body.Surface, entity, isSensor: false);
+                b3ShapeDef shapeDef = PrepareShapeDef(entity, body.CollisionLayer, body.CollisionMask, body.Friction, body.Restitution, body.DetectableByAreas, isSensor: false);
                 body.ShapeId = b3CreateMeshShape(body.BodyId, &shapeDef, meshData, worldScale.ToBox3DVector3());
             }
             else
@@ -86,7 +86,7 @@ public static unsafe partial class PhysicsServer
                 b3BodyDef bodyDef = CreateBodyDef(entity, b3BodyType.b3_kinematicBody, worldPos, worldRot, body.Active);
                 body.BodyId = b3CreateBody(WorldId, &bodyDef);
 
-                b3ShapeDef shapeDef = PrepareShapeDef(body.Surface, entity, isSensor: false);
+                b3ShapeDef shapeDef = PrepareShapeDef(entity, body.CollisionLayer, body.CollisionMask, body.Friction, body.Restitution, body.DetectableByAreas, isSensor: false);
                 b3Capsule cap = body.Shape.ToBox3DCapsule(worldScale);
                 body.ShapeId = b3CreateCapsuleShape(body.BodyId, &shapeDef, &cap);
                 body.ActiveShape = body.Shape;
@@ -104,7 +104,7 @@ public static unsafe partial class PhysicsServer
                     if (b3Shape_IsValid(body.ShapeId))
                         b3DestroyShape(body.ShapeId, false);
 
-                    b3ShapeDef shapeDef = PrepareShapeDef(body.Surface, entity, isSensor: false);
+                    b3ShapeDef shapeDef = PrepareShapeDef(entity, body.CollisionLayer, body.CollisionMask, body.Friction, body.Restitution, body.DetectableByAreas, isSensor: false);
                     b3Capsule cap = body.Shape.ToBox3DCapsule(worldScale);
                     body.ShapeId = b3CreateCapsuleShape(body.BodyId, &shapeDef, &cap);
                     body.ActiveShape = body.Shape;
@@ -138,7 +138,7 @@ public static unsafe partial class PhysicsServer
                 bodyDef.fixedRotation = body.FixedRotation;
                 body.BodyId = b3CreateBody(WorldId, &bodyDef);
 
-                b3ShapeDef shapeDef = PrepareShapeDef(body.Surface, entity, isSensor: false);
+                b3ShapeDef shapeDef = PrepareShapeDef(entity, body.CollisionLayer, body.CollisionMask, body.Friction, body.Restitution, body.DetectableByAreas, isSensor: false);
                 body.ShapeId = body.Shape.CreateShape(body.BodyId, &shapeDef, worldScale);
 
                 if (body.Mass > 0f)
@@ -183,7 +183,7 @@ public static unsafe partial class PhysicsServer
                 b3BodyDef bodyDef = CreateBodyDef(entity, b3BodyType.b3_staticBody, worldPos, worldRot, area.Active);
                 area.BodyId = b3CreateBody(WorldId, &bodyDef);
 
-                b3ShapeDef shapeDef = PrepareShapeDef(area.Surface, entity, isSensor: true);
+                b3ShapeDef shapeDef = PrepareShapeDef(entity, area.CollisionLayer, area.CollisionMask, friction: 0f, restitution: 0f, detectableByAreas: true, isSensor: true);
                 IPhysicsShape shape = area.Shape.Value;
                 area.ShapeId = shape.CreateShape(area.BodyId, &shapeDef, worldScale);
             }
@@ -206,15 +206,24 @@ public static unsafe partial class PhysicsServer
         return def;
     }
 
-    private static b3ShapeDef PrepareShapeDef(b3ShapeDef source, Entity entity, bool isSensor)
+    private static b3ShapeDef PrepareShapeDef(
+        Entity entity,
+        ulong collisionLayer,
+        ulong collisionMask,
+        float friction,
+        float restitution,
+        bool detectableByAreas,
+        bool isSensor)
     {
-        b3ShapeDef def = source.internalValue == 0 ? b3DefaultShapeDef() : source;
+        b3ShapeDef def = b3DefaultShapeDef();
         def.userData = (void*)(nuint)entity;
-        if (isSensor)
-        {
-            def.isSensor = true;
-            def.enableSensorEvents = true;
-        }
+        def.filter.categoryBits = collisionLayer;
+        def.filter.maskBits = collisionMask;
+        def.filter.groupIndex = 0;
+        def.baseMaterial.friction = friction;
+        def.baseMaterial.restitution = restitution;
+        def.isSensor = isSensor;
+        def.enableSensorEvents = isSensor || detectableByAreas;
         return def;
     }
 

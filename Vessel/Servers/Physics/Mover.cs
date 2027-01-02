@@ -13,9 +13,16 @@ public static unsafe partial class PhysicsServer
 {
     private const int MaxMoverPlanes = 16;
 
+    private struct MoverFilterContext
+    {
+        public b3BodyId SelfBodyId;
+        public b3Filter SelfFilter;
+    }
+
     private struct PlaneGatherContext
     {
         public b3BodyId SelfBodyId;
+        public b3Filter SelfFilter;
         public b3CollisionPlane* Planes;
         public int Count;
     }
@@ -26,8 +33,11 @@ public static unsafe partial class PhysicsServer
         if (b3Shape_IsSensor(shapeId))
             return 0;
 
-        b3BodyId self = *(b3BodyId*)context;
-        return BodyIdEquals(self, b3Shape_GetBody(shapeId)) ? (byte)0 : (byte)1;
+        var ctx = (MoverFilterContext*)context;
+        if (BodyIdEquals(ctx->SelfBodyId, b3Shape_GetBody(shapeId)))
+            return 0;
+
+        return ShouldCollide(ctx->SelfFilter, b3Shape_GetFilter(shapeId)) ? (byte)1 : (byte)0;
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
@@ -38,6 +48,9 @@ public static unsafe partial class PhysicsServer
 
         var ctx = (PlaneGatherContext*)context;
         if (BodyIdEquals(ctx->SelfBodyId, b3Shape_GetBody(shapeId)))
+            return 1;
+
+        if (!ShouldCollide(ctx->SelfFilter, b3Shape_GetFilter(shapeId)))
             return 1;
 
         for (int i = 0; i < count && ctx->Count < MaxMoverPlanes; i++)
@@ -65,6 +78,12 @@ public static unsafe partial class PhysicsServer
         b3Capsule mover = capsuleShape.ToBox3DCapsule(scale);
         b3QueryFilter filter = b3DefaultQueryFilter();
         b3BodyId selfBodyId = body.BodyId;
+        b3Filter selfFilter = b3Shape_GetFilter(body.ShapeId);
+        var filterCtx = new MoverFilterContext
+        {
+            SelfBodyId = selfBodyId,
+            SelfFilter = selfFilter,
+        };
 
         // System.Boolean is non-blittable for some fucking reason, rewiring the native calls my own ways, fuck it
         var filterFcn = (delegate* unmanaged[Cdecl]<b3ShapeId, void*, bool>)(delegate* unmanaged[Cdecl]<b3ShapeId, void*, byte>)&MoverFilterCallback;
@@ -78,7 +97,7 @@ public static unsafe partial class PhysicsServer
             displacement.ToBox3DVector3(),
             filter,
             filterFcn,
-            &selfBodyId);
+            &filterCtx);
 
         pos += displacement * fraction;
 
@@ -86,6 +105,7 @@ public static unsafe partial class PhysicsServer
         var ctx = new PlaneGatherContext
         {
             SelfBodyId = selfBodyId,
+            SelfFilter = selfFilter,
             Planes = planes,
             Count = 0,
         };
@@ -143,7 +163,7 @@ public static unsafe partial class PhysicsServer
                 snapDown,
                 filter,
                 filterFcn,
-                &selfBodyId);
+                &filterCtx);
 
             if (snapFraction < 1f)
             {
@@ -180,4 +200,12 @@ public static unsafe partial class PhysicsServer
 
     private static bool BodyIdEquals(b3BodyId a, b3BodyId b) =>
         a.index1 == b.index1 && a.world0 == b.world0 && a.generation == b.generation;
+
+    private static bool ShouldCollide(b3Filter a, b3Filter b)
+    {
+        if (a.groupIndex == b.groupIndex && a.groupIndex != 0)
+            return a.groupIndex > 0;
+
+        return (a.maskBits & b.categoryBits) != 0 && (a.categoryBits & b.maskBits) != 0;
+    }
 }

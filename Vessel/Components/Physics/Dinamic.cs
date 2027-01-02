@@ -20,11 +20,14 @@ public struct DynamicBodyComponent : IPhysicsComponent, IResettableComponent, ID
     public bool FixedRotation = false;
 
     public IPhysicsShape? Shape = null;
-    public b3ShapeDef Surface = new ();
+    public ulong CollisionLayer = ulong.MaxValue;
+    public ulong CollisionMask = ulong.MaxValue;
+    public float Friction = 0.6f;
+    public float Restitution = 0f;
+    public bool DetectableByAreas = false;
   
     public DynamicBodyComponent() { }
 
-    void IPhysicsComponent.ResetResources() => ResetResourcesInternal();
     void IResettableComponent.ResetResources() => ResetResourcesInternal();
     void IDisposableComponent.DisposeResources(World world, Entity entity) => PhysicsServer.DisposeBodyResources(ref this);
 

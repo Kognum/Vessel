@@ -14,11 +14,14 @@ public struct StaticBodyComponent : IPhysicsComponent, IResettableComponent, IDi
     internal nint MeshDataPtr = 0;
 
     public CpuMesh? CollisionMesh = null;
-    public b3ShapeDef Surface = new ();
+    public ulong CollisionLayer = ulong.MaxValue;
+    public ulong CollisionMask = ulong.MaxValue;
+    public float Friction = 0.6f;
+    public float Restitution = 0f;
+    public bool DetectableByAreas = false;
 
     public StaticBodyComponent() { }
 
-    void IPhysicsComponent.ResetResources() => ResetResourcesInternal();
     void IResettableComponent.ResetResources() => ResetResourcesInternal();
     void IDisposableComponent.DisposeResources(World world, Entity entity) => PhysicsServer.DisposeBodyResources(ref this);
 
