@@ -157,13 +157,11 @@ public static unsafe partial class PhysicsServer
                 var area = world.GetComponent<TriggeringAreaComponent>(sensorEntity);
                 if (world.HasComponent<KinematicBodyComponent>(visitorEntity))
                 {
-                    var body = world.GetComponent<KinematicBodyComponent>(visitorEntity);
-                    (entered ? area.OnKinematicBodyEntered : area.OnKinematicBodyExited)?.Invoke(world, visitorEntity, body);
+                    (entered ? area.OnKinematicBodyEntered : area.OnKinematicBodyExited)?.Invoke(world, sensorEntity, visitorEntity);
                 }
                 else if (world.HasComponent<DynamicBodyComponent>(visitorEntity))
                 {
-                    var body = world.GetComponent<DynamicBodyComponent>(visitorEntity);
-                    (entered ? area.OnDynamicBodyEntered : area.OnDynamicBodyExited)?.Invoke(world, visitorEntity, body);
+                    (entered ? area.OnDynamicBodyEntered : area.OnDynamicBodyExited)?.Invoke(world, sensorEntity, visitorEntity);
                 }
             }
         }

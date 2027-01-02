@@ -15,10 +15,10 @@ public struct TriggeringAreaComponent : IPhysicsComponent, IResettableComponent,
     public BoxShape? Shape = null;
     public b3ShapeDef Surface = new ();
     
-    public Action<World, Entity, KinematicBodyComponent>? OnKinematicBodyEntered;
-    public Action<World, Entity, KinematicBodyComponent>? OnKinematicBodyExited;
-    public Action<World, Entity, DynamicBodyComponent>? OnDynamicBodyEntered;
-    public Action<World, Entity, DynamicBodyComponent>? OnDynamicBodyExited;
+    public Action<World, Entity, Entity>? OnKinematicBodyEntered;
+    public Action<World, Entity, Entity>? OnKinematicBodyExited;
+    public Action<World, Entity, Entity>? OnDynamicBodyEntered;
+    public Action<World, Entity, Entity>? OnDynamicBodyExited;
     
     public TriggeringAreaComponent() { }
 

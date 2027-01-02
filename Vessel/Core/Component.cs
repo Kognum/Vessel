@@ -55,11 +55,11 @@ public partial class World
     }
 }
 
-internal interface IResettableComponent
+public interface IResettableComponent
 {
     void ResetResources();
 }
-internal interface IDisposableComponent
+public interface IDisposableComponent
 {
     void DisposeResources(World world, Entity entity);
 }
